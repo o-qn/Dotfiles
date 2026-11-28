@@ -21,6 +21,6 @@ options = "grp:win_space_toggle"
 numlock = true
 
 [cursor]
-theme = "default"
+theme = "Bibata-Modern-Ice"
 size = 24
 path = "/usr/share/icons"

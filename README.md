@@ -4,8 +4,14 @@ Umbriel (main window manager) · Noctalia 5 · Niri 26 · Hyprland 0.56 · Kitty
 Requires Python 3.11+, Node.js, and the desktop apps installed.
 
 ```bash
+# On a fresh CachyOS (or Arch) install — packages, AUR, Flatpaks, greetd, LACT, sysctl:
+bash scripts/setup-cachyos.sh
+
 # Validate configs offline in a temporary directory:
 python3 install.py --check
+
+# Deploy configs (symlink mode keeps ~/.config synced with this repo):
+python3 install.py --symlink
 
 # Inside your Umbriel, Niri, or Hyprland session:
 bash scripts/apply-theme.sh
