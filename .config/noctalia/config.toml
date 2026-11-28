@@ -191,7 +191,7 @@ wallpaper_scheme = "dysfunctional"
         post_hook = "mmsg dispatch reload_config || true"
 
         [theme.templates.user.luciole]
-        input_path = "/usr/share/luciole/templates/colors.toml"
+        input_path = "templates/luciole/colors.toml"
         output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
 
         [theme.templates.user.neovim]
