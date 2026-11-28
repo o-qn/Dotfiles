@@ -6,6 +6,7 @@ __pycache__/
 *.tmp
 *.swp
 *.swo
+*.bak
 *~
 .DS_Store
 
@@ -48,7 +49,8 @@ secrets.*
 # Generated Neovim palette and editor state
 /.config/nvim/lua/noctalia_palette.lua
 /.config/nvim/.lazy/
-/.config/nvim/lazyvim.json.bak
+/.config/zed/conversations/
+/.config/zed/themes/
 
 # Runtime compositor/theme state
 /.config/umbriel/*-override.toml

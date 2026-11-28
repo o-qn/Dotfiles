@@ -25,6 +25,8 @@ CONFIG_DIRS = (
     'btop',
     'qt6ct',
     'nvim',
+    'MangoHud',
+    'zed',
 )
 
 
