@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEV="enp7s0"
+detect_dev() {
+    if [[ -n "${NET_TOGGLE_DEV:-}" ]]; then
+        printf '%s' "$NET_TOGGLE_DEV"
+        return
+    fi
+    if ip link show dev enp7s0 >/dev/null 2>&1; then
+        printf 'enp7s0'
+        return
+    fi
+    local def
+    def="$(ip -o route show default 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i=="dev") {print $(i+1); exit}}')"
+    printf '%s' "${def:-enp7s0}"
+}
+
+DEV="$(detect_dev)"
 DEFAULT_UP="70"
 DEFAULT_DOWN="400"
 

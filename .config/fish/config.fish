@@ -85,10 +85,51 @@ alias ....='cd ../../..'
 alias .....='cd ../../../..'
 alias ......='cd ../../../../..'
 
-# Nobara / Fedora package management equivalents
-alias update='sudo dnf upgrade --refresh'
-alias cleanup='sudo dnf autoremove'
-alias grubup='sudo grub2-mkconfig -o /boot/grub2/grub.cfg'
+# Distro-agnostic package & bootloader helpers (CachyOS/Arch + Fedora/Nobara)
+function update --description "Upgrade system packages"
+    if type -q paru
+        paru -Syu $argv
+    else if type -q yay
+        yay -Syu $argv
+    else if type -q pacman
+        sudo pacman -Syu $argv
+    else if type -q dnf
+        sudo dnf upgrade --refresh $argv
+    else
+        echo "No supported package manager found." >&2
+        return 1
+    end
+end
+
+function cleanup --description "Remove orphaned packages and trim package cache"
+    if type -q pacman
+        set -l orphans (pacman -Qdtq 2>/dev/null)
+        if test (count $orphans) -gt 0
+            sudo pacman -Rns $orphans
+        else
+            echo "No orphaned packages found."
+        end
+        if type -q paccache
+            sudo paccache -r
+        end
+    else if type -q dnf
+        sudo dnf autoremove $argv
+    else
+        echo "No supported package manager found." >&2
+        return 1
+    end
+end
+
+function grubup --description "Regenerate GRUB configuration"
+    if type -q grub-mkconfig; and test -d /boot/grub
+        sudo grub-mkconfig -o /boot/grub/grub.cfg
+    else if type -q grub2-mkconfig; and test -d /boot/grub2
+        sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+    else
+        echo "GRUB config directory not found (system may use Limine or systemd-boot)." >&2
+        return 1
+    end
+end
 
 # System utilities
 alias jctl="journalctl -p 3 -xb"

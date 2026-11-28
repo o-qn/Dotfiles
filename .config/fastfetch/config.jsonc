@@ -35,7 +35,7 @@
     "modules": [
         {
             "type": "title",
-            "key": "\u001b[90m╭─\u001b[0m \u001b[1;35m\u001b[0m",
+            "key": "\u001b[90m╭─\u001b[0m \u001b[1;35m\u001b[0m",
             "keyWidth": 5,
             "format": "\u001b[1;35m{user-name}\u001b[0;90m@\u001b[1;36m{host-name}\u001b[0m"
         },
