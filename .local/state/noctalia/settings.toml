@@ -162,16 +162,16 @@ wallpaper_scheme = "faithful"
     enable_community_templates = true
 
 [wallpaper.default]
-path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
+path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
 
 [wallpaper.last]
-path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
+path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
 
 [wallpaper.monitors.DP-2]
-path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
+path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
 
 [wallpaper.monitors.DP-3]
-path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
+path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
 
 [[wallpaper.favorite]]
 palette_source = "wallpaper"
@@ -208,3 +208,9 @@ builtin_palette = "Dracula"
 palette_source = "builtin"
 path = "/home/qn/.local/share/wallpapers/wallhaven-k8rkzq.jpg"
 theme_mode = "dark"
+
+[[wallpaper.favorite]]
+palette_source = "wallpaper"
+path = "/home/qn/.local/share/wallpapers/wallhaven-yqw7vl.jpg"
+theme_mode = "dark"
+wallpaper_scheme = "faithful"
