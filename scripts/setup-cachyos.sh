@@ -93,9 +93,21 @@ log "Syncing official & CachyOS repo packages"
 PACMAN_PKGS=(
     base-devel
     git
+    curl
+    wget
+    jq
+    polkit
+    pipewire
+    pipewire-pulse
+    wireplumber
     greetd
     xdg-desktop-portal
     xdg-desktop-portal-gtk
+    xdg-utils
+    xdg-user-dirs
+    wl-clipboard
+    libnotify
+    qt6-wayland
     kitty
     fish
     fastfetch
@@ -273,6 +285,11 @@ EOF
         chsh -s "$fish_path"
     fi
 fi
+
+if command -v xdg-user-dirs-update >/dev/null 2>&1; then
+    xdg-user-dirs-update
+fi
+mkdir -p "$HOME/Pictures/Screenshots" "$HOME/.local/share/wallpapers/videos"
 
 cat <<EOF
 
