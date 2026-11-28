@@ -108,7 +108,7 @@ repeat_rate = 35
 numlock_toggle = true
 
 [input.focus]
-follows_mouse = true
+follows_mouse = "sloppy"
 follows_mouse_max_scroll = 33.0
 hover_raises = false
 
