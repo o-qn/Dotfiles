@@ -1,13 +1,39 @@
-config_version = 16
+config_version = 20
 
 [bar.default]
 center = [ "clock", "cat", "volume" ]
 end = [ "tray", "keyboard_layout", "network", "media", "notifications", "bluetooth", "control-center" ]
-start = [ "launcher", "ws1-main", "workspaces", "workspace-add-main", "active_window", "layout-main" ]
+start = [ "launcher", "ws1-main", "workspaces", "workspace-add-main", "active_window", "layout-main", "umbriel-status" ]
 
     [bar.default.monitor."Sceptre L24"]
     end = [ "tray", "keyboard_layout", "network", "notifications", "bluetooth", "control-center" ]
-    start = [ "launcher", "ws1-portrait", "workspaces", "workspace-add-portrait", "active_window", "layout-portrait" ]
+    start = [
+        "launcher",
+        "ws1-portrait",
+        "workspaces",
+        "workspace-add-portrait",
+        "active_window",
+        "layout-portrait",
+        "umbriel-status"
+    ]
+
+[idle]
+behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
+
+    [idle.behavior.lock]
+    action = "lock"
+    enabled = true
+    timeout = 2700.0
+
+    [idle.behavior.lock-and-suspend]
+    action = "lock_and_suspend"
+    enabled = false
+    timeout = 3600.0
+
+    [idle.behavior.screen-off]
+    action = "screen_off"
+    enabled = false
+    timeout = 1800.0
 
 [lockscreen_widgets]
 enabled = false
@@ -47,6 +73,7 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -75,6 +102,7 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -103,6 +131,7 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -111,7 +140,7 @@ widget_order = [
     [lockscreen_widgets.widget."lockscreen-login-box@WL-1"]
     box_height = 196.0
     box_width = 810.0
-    cx = 502.99996948242188
+    cx = 502.9999694824219
     cy = 900.0
     output = "WL-1"
     placement_height = 1082.0
@@ -131,6 +160,7 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -146,9 +176,6 @@ enabled = [
     "desktop/umbriel-layout"
 ]
 
-[shell]
-avatar_path = "/home/qn/Pictures/wallpaper/nebula.jpg"
-
 [theme]
 builtin = "Dracula"
 community_palette = "ADW"
@@ -157,21 +184,34 @@ source = "wallpaper"
 wallpaper_scheme = "faithful"
 
     [theme.templates]
-    builtin_ids = [ "alacritty", "btop", "gtk3", "gtk4", "hyprland", "kcolorscheme", "kitty", "niri", "qt", "umbriel" ]
-    community_ids = [ "antigravity", "opencode", "papirus-icons", "fzf" ]
+    builtin_ids = [
+        "alacritty",
+        "btop",
+        "gtk3",
+        "gtk4",
+        "helix",
+        "hyprland",
+        "kcolorscheme",
+        "kitty",
+        "luciole",
+        "niri",
+        "qt",
+        "umbriel"
+    ]
+    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf" ]
     enable_community_templates = true
 
 [wallpaper.default]
-path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
+path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
 
 [wallpaper.last]
-path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
+path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
 
 [wallpaper.monitors.DP-2]
-path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
+path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
 
 [wallpaper.monitors.DP-3]
-path = "/home/qn/.local/share/wallpapers/wallhaven-e8ryvo.jpg"
+path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
 
 [[wallpaper.favorite]]
 palette_source = "wallpaper"

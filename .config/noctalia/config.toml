@@ -63,7 +63,7 @@ magnification = false
 main_axis_padding = 6
 margin_edge = 8
 margin_ends = 10
-pinned = [ "kitty", "app.zen_browser.zen", "dev.noctalia.luciole" ]
+pinned = [ "kitty", "zen", "dev.noctalia.luciole" ]
 position = "bottom"
 radius = 12
 radius_bottom_left = 12
@@ -87,12 +87,12 @@ behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
 
     [idle.behavior.lock-and-suspend]
     action = "lock_and_suspend"
-    enabled = true
+    enabled = false
     timeout = 3600.0
 
     [idle.behavior.screen-off]
     action = "screen_off"
-    enabled = true
+    enabled = false
     timeout = 1800.0
 
 [location]
@@ -146,7 +146,7 @@ umbriel_overview_type_to_launch_enabled = true
 
     [shell.launcher]
     app_grid = false
-    pinned = [ "kitty", "app.zen_browser.zen", "dev.noctalia.luciole" ]
+    pinned = [ "kitty", "zen", "dev.noctalia.luciole" ]
     sort_by_usage = true
 
     [shell.panel]
@@ -164,6 +164,10 @@ umbriel_overview_type_to_launch_enabled = true
     save_to_file = true
     show_cursor = false
 
+[storage]
+key_source = "file"
+key_file = "/home/qn/.local/state/noctalia/storage-key"
+
 [theme]
 builtin = "Dracula"
 community_palette = "Ayu Green"
@@ -173,16 +177,23 @@ source = "wallpaper"
 wallpaper_scheme = "dysfunctional"
 
     [theme.templates]
-    builtin_ids = ["alacritty", "btop", "gtk3", "gtk4", "kcolorscheme", "kitty", "niri", "qt", "umbriel"]
-    community_ids = [ "discord", "steam" ]
+    builtin_ids = [
+        "alacritty",
+        "btop",
+        "gtk3",
+        "gtk4",
+        "helix",
+        "hyprland",
+        "kcolorscheme",
+        "kitty",
+        "luciole",
+        "niri",
+        "qt",
+        "umbriel"
+    ]
+    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf" ]
     enable_builtin_templates = true
-    enable_community_templates = false
-
-        [theme.templates.user.hyprland-accent]
-        hook_async = false
-        input_path = "templates/hyprland/colors.lua"
-        output_path = "$XDG_CONFIG_HOME/hypr/noctalia.lua"
-        post_hook = "hyprctl eval 'apply_noctalia_theme()' || true"
+    enable_community_templates = true
 
         [theme.templates.user.mango-accent]
         hook_async = true
@@ -190,25 +201,9 @@ wallpaper_scheme = "dysfunctional"
         output_path = "$XDG_CONFIG_HOME/mango/noctalia-colors.conf"
         post_hook = "mmsg dispatch reload_config || true"
 
-        [theme.templates.user.luciole]
-        input_path = "templates/luciole/colors.toml"
-        output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
-
         [theme.templates.user.neovim]
         input_path = "templates/neovim/palette.lua"
         output_path = "$XDG_CONFIG_HOME/nvim/lua/noctalia_palette.lua"
-
-        [theme.templates.user.zen-browser-chrome]
-        hook_async = false
-        input_path = "templates/zen-browser/zen-userChrome.css"
-        output_path = "$XDG_CACHE_HOME/noctalia/zen-browser/zen-userChrome.css"
-        post_hook = "python3 '{{ config_dir }}/templates/zen-browser/apply.py'"
-
-        [theme.templates.user.zen-browser-content]
-        hook_async = false
-        input_path = "templates/zen-browser/zen-userContent.css"
-        output_path = "$XDG_CACHE_HOME/noctalia/zen-browser/zen-userContent.css"
-        post_hook = "python3 '{{ config_dir }}/templates/zen-browser/apply.py'"
 
 [wallpaper]
 directory = "/home/qn/.local/share/wallpapers"
@@ -270,6 +265,5 @@ focused_color = "primary"
 hide_when_empty = true
 label_source = "id"
 occupied_color = "secondary"
-show_all_outputs = false
 show_labels = true
 style = "regular"
