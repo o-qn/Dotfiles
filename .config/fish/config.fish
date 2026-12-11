@@ -2,13 +2,17 @@
 
 ## Greeting
 function fish_greeting
-    fastfetch
+    if type -q fastfetch
+        fastfetch
+    end
 end
 
 ## Environment & Pager
 # Format man pages using bat
-set -x MANROFFOPT "-c"
-set -x MANPAGER "sh -c 'col -bx | bat -l man -p'"
+if type -q bat
+    set -x MANROFFOPT "-c"
+    set -x MANPAGER "sh -c 'col -bx | bat -l man -p'"
+end
 
 # Append common binary locations to PATH
 fish_add_path ~/.local/bin ~/.cargo/bin
@@ -71,12 +75,14 @@ function copy
 end
 
 ## Aliases
-# Replace ls with eza
-alias ls='eza -al --color=always --group-directories-first --icons=always'
-alias la='eza -a --color=always --group-directories-first --icons=always'
-alias ll='eza -l --color=always --group-directories-first --icons=always'
-alias lt='eza -aT --color=always --group-directories-first --icons=always'
-alias l.="eza -a | grep -e '^\.'"
+# Replace ls with eza (when available)
+if type -q eza
+    alias ls='eza -al --color=always --group-directories-first --icons=always'
+    alias la='eza -a --color=always --group-directories-first --icons=always'
+    alias ll='eza -l --color=always --group-directories-first --icons=always'
+    alias lt='eza -aT --color=always --group-directories-first --icons=always'
+    alias l.="eza -a | grep -e '^\.'"
+end
 
 # Quick directory traversal
 alias ..='cd ..'
