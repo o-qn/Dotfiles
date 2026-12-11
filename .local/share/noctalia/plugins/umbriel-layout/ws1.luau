@@ -104,5 +104,5 @@ end
 
 function onClick()
     if not resolvedOutput or resolvedOutput == "" then return end
-    noctalia.runAsync({"umbriel", "msg", "workspace-switch", "1", "--output", resolvedOutput})
+    noctalia.runAsync({"umbriel", "msg", "workspace-switch", "--index", "1", "--output", resolvedOutput})
 end

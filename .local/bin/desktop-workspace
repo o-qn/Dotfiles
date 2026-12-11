@@ -91,7 +91,7 @@ def create_workspace_umbriel(monitor=None):
         while number in used:
             number += 1
 
-    cmd = ["umbriel", "msg", "workspace-switch", str(number), "--output", target_name]
+    cmd = ["umbriel", "msg", "workspace-switch", "--index", str(number), "--output", target_name]
     subprocess.run(cmd, check=True)
     return number
 

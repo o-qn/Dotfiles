@@ -101,6 +101,10 @@ mode = "off"
 
 # ─── Input ───────────────────────────────────────────────────────────────────
 
+[input]
+# Allow X11 XTest desktop input (e.g. Steam controller mappings) without re-prompting across restarts.
+x11_input_allow = true
+
 [input.keyboard]
 layout = "us,ara"
 repeat_delay = 250
@@ -122,6 +126,11 @@ size = 24
 
 [input.drag_edge_scroll]
 enabled = true
+
+# Ignore phantom inline-remote button events from CX31993 USB-C DAC
+[[input.device]]
+name = "TTGK Technology Co.,Ltd CX31993 384Khz HIFI AUDIO Consumer Control"
+enabled = false
 
 # ─── Workspaces, Layout & Overview ───────────────────────────────────────────
 
@@ -272,9 +281,9 @@ match.title = "^notificationtoasts_"
 default_floating = true
 default_focused = false
 
-# Games & Steam: route to main 1440p monitor, maximize direct scanout, respect user VRR toggle
+# Games & Steam (including non-Steam Wine/Faugus/Heroic .exe): route to main 1440p monitor, maximize direct scanout, respect user VRR toggle
 [[window_rule]]
-match.app_id = "^(steam_app_.*|gamescope|cs2|dota2)$"
+match.app_id = "^(steam_app_.*|gamescope|cs2|dota2|hl2_linux|factorio|[^/]+\\.exe)$"
 default_output = "DP-2"
 confine_pointer = true
 blur = false
@@ -336,12 +345,12 @@ blur = false
 # Media & Hardware keys via Noctalia (works when locked)
 "XF86AudioRaiseVolume"  = { action = "spawn noctalia msg volume-up 5", allow_when_locked = true, repeat = true }
 "XF86AudioLowerVolume"  = { action = "spawn noctalia msg volume-down 5", allow_when_locked = true, repeat = true }
-"XF86AudioMute"         = { action = "spawn noctalia msg volume-mute", allow_when_locked = true }
-"XF86AudioMicMute"      = { action = "spawn noctalia msg mic-mute", allow_when_locked = true }
-"XF86AudioNext"         = { action = "spawn noctalia msg media next", allow_when_locked = true }
-"XF86AudioPrev"         = { action = "spawn noctalia msg media previous", allow_when_locked = true }
-"XF86AudioPlay"         = { action = "spawn noctalia msg media toggle", allow_when_locked = true }
-"XF86AudioPause"        = { action = "spawn noctalia msg media toggle", allow_when_locked = true }
+"XF86AudioMute"         = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioMicMute"      = { action = "spawn noctalia msg mic-mute", allow_when_locked = true, repeat = false }
+"XF86AudioNext"         = { action = "spawn noctalia msg media next", allow_when_locked = true, repeat = false }
+"XF86AudioPrev"         = { action = "spawn noctalia msg media previous", allow_when_locked = true, repeat = false }
+"XF86AudioPlay"         = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioPause"        = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
 "XF86MonBrightnessUp"   = { action = "spawn noctalia msg brightness-up", allow_when_locked = true, repeat = true }
 "XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true, repeat = true }
 
@@ -363,6 +372,7 @@ blur = false
 "Mod+Ctrl+Space"      = "window-focus-switch-floating"
 "Mod+F"               = "window-toggle-fullscreen"
 "Mod+Shift+F"         = "window-toggle-maximize"
+"Mod+Alt+F"           = "window-toggle-windowed-fullscreen"
 
 # Column widths / center / height (Mod+P family from Niri)
 "Mod+P"               = "window-cycle-primary-extent"
@@ -418,38 +428,38 @@ blur = false
 "Mod+Ctrl+Grave"      = "workspace-move-to-output-next"
 
 # Workspaces Focus & Movement (1..10: Mod+Shift moves & follows, Mod+Ctrl sends silently)
-"Mod+1"               = "workspace-switch 1"
-"Mod+2"               = "workspace-switch 2"
-"Mod+3"               = "workspace-switch 3"
-"Mod+4"               = "workspace-switch 4"
-"Mod+5"               = "workspace-switch 5"
-"Mod+6"               = "workspace-switch 6"
-"Mod+7"               = "workspace-switch 7"
-"Mod+8"               = "workspace-switch 8"
-"Mod+9"               = "workspace-switch 9"
-"Mod+0"               = "workspace-switch 10"
+"Mod+1"               = "workspace-switch --index 1"
+"Mod+2"               = "workspace-switch --index 2"
+"Mod+3"               = "workspace-switch --index 3"
+"Mod+4"               = "workspace-switch --index 4"
+"Mod+5"               = "workspace-switch --index 5"
+"Mod+6"               = "workspace-switch --index 6"
+"Mod+7"               = "workspace-switch --index 7"
+"Mod+8"               = "workspace-switch --index 8"
+"Mod+9"               = "workspace-switch --index 9"
+"Mod+0"               = "workspace-switch --index 10"
 
-"Mod+Shift+1"         = "window-move-to-workspace 1"
-"Mod+Shift+2"         = "window-move-to-workspace 2"
-"Mod+Shift+3"         = "window-move-to-workspace 3"
-"Mod+Shift+4"         = "window-move-to-workspace 4"
-"Mod+Shift+5"         = "window-move-to-workspace 5"
-"Mod+Shift+6"         = "window-move-to-workspace 6"
-"Mod+Shift+7"         = "window-move-to-workspace 7"
-"Mod+Shift+8"         = "window-move-to-workspace 8"
-"Mod+Shift+9"         = "window-move-to-workspace 9"
-"Mod+Shift+0"         = "window-move-to-workspace 10"
+"Mod+Shift+1"         = "window-move-to-workspace --index 1"
+"Mod+Shift+2"         = "window-move-to-workspace --index 2"
+"Mod+Shift+3"         = "window-move-to-workspace --index 3"
+"Mod+Shift+4"         = "window-move-to-workspace --index 4"
+"Mod+Shift+5"         = "window-move-to-workspace --index 5"
+"Mod+Shift+6"         = "window-move-to-workspace --index 6"
+"Mod+Shift+7"         = "window-move-to-workspace --index 7"
+"Mod+Shift+8"         = "window-move-to-workspace --index 8"
+"Mod+Shift+9"         = "window-move-to-workspace --index 9"
+"Mod+Shift+0"         = "window-move-to-workspace --index 10"
 
-"Mod+Ctrl+1"          = "window-move-to-workspace-silent 1"
-"Mod+Ctrl+2"          = "window-move-to-workspace-silent 2"
-"Mod+Ctrl+3"          = "window-move-to-workspace-silent 3"
-"Mod+Ctrl+4"          = "window-move-to-workspace-silent 4"
-"Mod+Ctrl+5"          = "window-move-to-workspace-silent 5"
-"Mod+Ctrl+6"          = "window-move-to-workspace-silent 6"
-"Mod+Ctrl+7"          = "window-move-to-workspace-silent 7"
-"Mod+Ctrl+8"          = "window-move-to-workspace-silent 8"
-"Mod+Ctrl+9"          = "window-move-to-workspace-silent 9"
-"Mod+Ctrl+0"          = "window-move-to-workspace-silent 10"
+"Mod+Ctrl+1"          = "window-move-to-workspace-silent --index 1"
+"Mod+Ctrl+2"          = "window-move-to-workspace-silent --index 2"
+"Mod+Ctrl+3"          = "window-move-to-workspace-silent --index 3"
+"Mod+Ctrl+4"          = "window-move-to-workspace-silent --index 4"
+"Mod+Ctrl+5"          = "window-move-to-workspace-silent --index 5"
+"Mod+Ctrl+6"          = "window-move-to-workspace-silent --index 6"
+"Mod+Ctrl+7"          = "window-move-to-workspace-silent --index 7"
+"Mod+Ctrl+8"          = "window-move-to-workspace-silent --index 8"
+"Mod+Ctrl+9"          = "window-move-to-workspace-silent --index 9"
+"Mod+Ctrl+0"          = "window-move-to-workspace-silent --index 10"
 
 "Mod+Page_Down"       = "workspace-next"
 "Mod+Page_Up"         = "workspace-previous"
@@ -469,6 +479,13 @@ blur = false
 "Mod+WheelLeft"            = "window-focus-left"
 "Mod+Ctrl+WheelRight"      = "column-move-right"
 "Mod+Ctrl+WheelLeft"       = "column-move-left"
+
+# Pointer-following Screen Zoom (Umbriel 1.0)
+"Mod+Alt+WheelUp"          = "zoom-in"
+"Mod+Alt+WheelDown"        = "zoom-out"
+"Mod+Alt+Equal"            = "zoom-in"
+"Mod+Alt+Minus"            = "zoom-out"
+"Mod+Alt+0"                = "zoom-reset"
 
 # Help, Reload, Monitor Toggle, VRR & Session
 "Mod+F1"              = "spawn ~/.local/bin/desktop-shortcuts umbriel"
@@ -514,6 +531,7 @@ blur = false
 "submap[window],c"           = { action = "window-center", submap = "reset" }
 "submap[window],p"           = { action = "window-toggle-pinned", submap = "reset" }
 "submap[window],m"           = { action = "window-toggle-maximize-to-edges", submap = "reset" }
+"submap[window],f"           = { action = "window-toggle-windowed-fullscreen", submap = "reset" }
 "submap[window],t"           = "column-toggle-tab-bar"
 "submap[window],BracketLeft" = "column-focus-tab-previous"
 "submap[window],BracketRight"= "column-focus-tab-next"

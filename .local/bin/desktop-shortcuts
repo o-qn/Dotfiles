@@ -87,6 +87,7 @@ UMBRIEL_ACTION_DESCRIPTIONS = {
     "window-toggle-floating": "Toggle floating",
     "window-focus-switch-floating": "Switch focus between floating and tiling",
     "window-toggle-fullscreen": "Toggle fullscreen",
+    "window-toggle-windowed-fullscreen": "Toggle windowed fullscreen (in-tile)",
     "window-toggle-maximize": "Maximize column",
     "window-toggle-maximize-to-edges": "Maximize to monitor edges",
     "window-center": "Center floating window",
@@ -182,6 +183,9 @@ UMBRIEL_ACTION_DESCRIPTIONS = {
     "screencast-follow-output": "Screencast: follow focused monitor",
     "screencast-follow-stop": "Screencast: lock current target",
     "screencast-clear": "Pause / clear active screencast",
+    "zoom-in": "Zoom screen in (pointer-following)",
+    "zoom-out": "Zoom screen out",
+    "zoom-reset": "Reset screen zoom",
 }
 
 
@@ -356,13 +360,13 @@ def describe_umbriel_action(action: str) -> str:
         return "Toggle network tuning (CAKE / default)"
     if "desktop-displays" in action and "portrait" in action:
         return "Toggle portrait monitor safely"
-    m = re.match(r"^workspace-switch (\d+)$", action)
+    m = re.match(r"^workspace-switch (?:--index )?(\d+)$", action)
     if m:
         return f"Focus workspace {m.group(1)}"
-    m = re.match(r"^window-move-to-workspace (\d+)$", action)
+    m = re.match(r"^window-move-to-workspace (?:--index )?(\d+)$", action)
     if m:
         return f"Move window to workspace {m.group(1)} and follow it"
-    m = re.match(r"^window-move-to-workspace-silent (\d+)$", action)
+    m = re.match(r"^window-move-to-workspace-silent (?:--index )?(\d+)$", action)
     if m:
         return f"Send window to workspace {m.group(1)} silently"
     return action
