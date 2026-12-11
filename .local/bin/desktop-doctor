@@ -159,9 +159,10 @@ w_eff = data.get("window_effect")
 am = data.get("anim_move")
 aw = data.get("anim_workspace")
 gs = data.get("game_auto_suspend_effects")
+gp = data.get("game_auto_performance")
 gd = data.get("game_auto_dnd")
 sp = data.get("scratchpad_hidden")
-print(f"\nEffects & Watcher:\n  border={b}  cursor={c}  screen={s}  window={w_eff}\n  anim_move={am}  anim_workspace={aw}  game_suspend={gs}  game_dnd={gd}  scratchpad_hidden={sp}")
+print(f"\nEffects & Watcher:\n  border={b}  cursor={c}  screen={s}  window={w_eff}\n  anim_move={am}  anim_workspace={aw}  game_suspend={gs}  game_perf={gp}  game_dnd={gd}  scratchpad_hidden={sp}")
 ' || umbriel outputs || true
         else
             umbriel outputs || true

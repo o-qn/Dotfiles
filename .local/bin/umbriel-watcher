@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Event-driven Umbriel watcher: suspends persistent shaders (and optional DND) during fullscreen games
-to maximize Direct Scanout and reduce GPU overhead, without ever overriding your VRR toggle."""
+"""Event-driven Umbriel watcher: suspends persistent shaders, holds the Performance power profile,
+and optionally enables DND during fullscreen games to maximize Direct Scanout and reduce GPU/CPU
+overhead, without ever overriding your VRR toggle."""
 from __future__ import annotations
 
 import fcntl
@@ -19,7 +20,7 @@ STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
 LOCK_FILE = RUNTIME_DIR / "umbriel-watcher.lock"
 
-GAME_APP_RE = re.compile(r"^(steam_app_.*|gamescope|cs2|dota2|hl2_linux|factorio)$", re.IGNORECASE)
+GAME_APP_RE = re.compile(r"^(steam_app_.*|gamescope|cs2|dota2|hl2_linux|factorio|[^/]+\.exe)$", re.IGNORECASE)
 
 
 def umbriel_socket_alive() -> bool:
@@ -31,7 +32,11 @@ def umbriel_socket_alive() -> bool:
 
 def load_state() -> dict[str, Any]:
     if not STATE_FILE.is_file():
-        return {"game_auto_suspend_effects": True, "game_auto_dnd": False}
+        return {
+            "game_auto_suspend_effects": True,
+            "game_auto_dnd": False,
+            "game_auto_performance": True,
+        }
     try:
         data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
@@ -73,6 +78,59 @@ def noctalia_dnd_set(enabled: bool) -> None:
     )
 
 
+def power_profile_supports_performance() -> bool:
+    if not shutil.which("powerprofilesctl"):
+        return False
+    res = subprocess.run(["powerprofilesctl", "list"], capture_output=True, text=True, check=False)
+    return res.returncode == 0 and "performance:" in res.stdout
+
+
+def start_performance_hold() -> subprocess.Popen[bytes] | None:
+    if not power_profile_supports_performance():
+        return None
+    try:
+        # Hold the performance profile via power-profiles-daemon for as long as stdin stays open.
+        # Closing stdin (or watcher crash/SIGKILL) exits `cat` immediately and releases the hold cleanly.
+        return subprocess.Popen(
+            [
+                "powerprofilesctl",
+                "launch",
+                "-p",
+                "performance",
+                "-i",
+                "umbriel-watcher",
+                "-r",
+                "Fullscreen game active",
+                "--",
+                "cat",
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        return None
+
+
+def stop_performance_hold(proc: subprocess.Popen[bytes] | None) -> None:
+    if proc is None:
+        return
+    try:
+        if proc.stdin is not None:
+            proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
+
+
 def is_fullscreen_game(win: dict[str, Any]) -> bool:
     if not win.get("fullscreen") or not win.get("visible"):
         return False
@@ -87,11 +145,22 @@ class GameModeController:
         self.game_active = False
         self.suspended_slots: dict[str, str] = {}
         self.forced_dnd = False
+        self.perf_hold_proc: subprocess.Popen[bytes] | None = None
+
+    def _ensure_perf_hold(self, enabled: bool) -> None:
+        if self.perf_hold_proc is not None and self.perf_hold_proc.poll() is not None:
+            self.perf_hold_proc = None
+        if enabled and self.perf_hold_proc is None:
+            self.perf_hold_proc = start_performance_hold()
+        elif not enabled and self.perf_hold_proc is not None:
+            stop_performance_hold(self.perf_hold_proc)
+            self.perf_hold_proc = None
 
     def enter_game_mode(self) -> None:
-        if self.game_active:
-            return
         state = load_state()
+        if self.game_active:
+            self._ensure_perf_hold(bool(state.get("game_auto_performance", True)))
+            return
         self.game_active = True
 
         if state.get("game_auto_suspend_effects", True):
@@ -111,6 +180,8 @@ class GameModeController:
                 noctalia_dnd_set(True)
                 self.forced_dnd = True
 
+        self._ensure_perf_hold(bool(state.get("game_auto_performance", True)))
+
     def leave_game_mode(self) -> None:
         if not self.game_active:
             return
@@ -127,6 +198,8 @@ class GameModeController:
         if self.forced_dnd:
             noctalia_dnd_set(False)
             self.forced_dnd = False
+
+        self._ensure_perf_hold(False)
 
 
 def main() -> int:

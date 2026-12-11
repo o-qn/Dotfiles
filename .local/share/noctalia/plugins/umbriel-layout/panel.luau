@@ -38,6 +38,7 @@ local state = {
     anim_workspace = "slide",
     game_auto_suspend_effects = true,
     game_auto_dnd = false,
+    game_auto_performance = true,
     scratchpad_hidden = 0,
     submap = nil,
     outputs = {},
@@ -125,6 +126,7 @@ local function accept(res)
     state.anim_workspace = tostring(decoded.anim_workspace or "slide")
     state.game_auto_suspend_effects = decoded.game_auto_suspend_effects == true
     state.game_auto_dnd = decoded.game_auto_dnd == true
+    state.game_auto_performance = decoded.game_auto_performance ~= false
     state.scratchpad_hidden = tonumber(decoded.scratchpad_hidden) or 0
     state.submap = type(decoded.submap) == "string" and decoded.submap or nil
     if type(decoded.outputs) == "table" then
@@ -461,6 +463,15 @@ render = function()
                 flexGrow = 1,
                 onClick = function() runCtl("watcher-opt", "suspend-effects", "toggle", "--output", targetOut) end,
             }),
+            ui.button({
+                text = "Game Auto-Perf: " .. (state.game_auto_performance and "On" or "Off"),
+                variant = state.game_auto_performance and "primary" or "outline",
+                enabled = enabled,
+                flexGrow = 1,
+                onClick = function() runCtl("watcher-opt", "auto-performance", "toggle", "--output", targetOut) end,
+            }),
+        }),
+        ui.row({ gap = 6 }, {
             ui.button({
                 text = "Game Auto-DND: " .. (state.game_auto_dnd and "On" or "Off"),
                 variant = state.game_auto_dnd and "primary" or "outline",

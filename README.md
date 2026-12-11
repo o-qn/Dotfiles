@@ -26,12 +26,13 @@ Desktop configs are deployed to `~/.config/` and `~/.local/` via `python3 instal
   - `Super+T` (Umbriel/Niri) or `Super+A` (Hyprland) → Control Center (**Displays** & **Umbriel Controls** plugins).
   - `Super+Ctrl+M` safely toggles the portrait display (`desktop-displays toggle portrait`, guarding against disabling the last active monitor).
   - `Super+Shift+D` cycles VRR (`fullscreen` / `always` / `disabled`) dynamically via `umbriel-ctl` (`umbriel config set`, zero config reloads), persisting runtime VRR, HDR, SDR white, tearing, shader, and animation settings outside git in `~/.local/state/umbriel/state.json` (replayed on startup). Desktop defaults to `vrr = "fullscreen"` so NVIDIA stays on fixed refresh when idle.
-  - `umbriel-watcher` listens to `umbriel subscribe windows` and automatically suspends persistent shaders (plus optional DND) during fullscreen games to maximize Direct Scanout without touching VRR.
+  - `umbriel-watcher` listens to `umbriel subscribe windows` and automatically suspends persistent shaders, holds the `performance` power profile (`powerprofilesctl`), and optionally enables DND during fullscreen games to maximize Direct Scanout without touching VRR.
 - **Noctalia Umbriel Plugin** (`.local/share/noctalia/plugins/umbriel-layout/`):
   - Unified role-aware `layout` and `ws1` bar pills (`main` / `portrait`), an auto-hiding `status` pill for active submaps, live screencasts, and hidden scratchpads, and an event-driven dual-monitor Control Center panel (`panel.luau`).
 - **Scratchpads & Modal Submaps (Umbriel)**:
   - **Scratchpads**: `Super+;` toggles a floating terminal (`term`), `Super+'` toggles the `quick` drawer, `Super+Shift+'` stashes/restores the focused window, `Super+Ctrl+'` cycles stashed windows.
-  - **Window submap (`Super+Alt+W`)**: Arrows snap halves, `1–4` snap quarters, `0` clear region, `c` center, `p` pin, `m` maximize-to-edges, `t` / `[` / `]` tab controls, `s` swap active workspaces across monitors (`Esc`/`Enter`/`q` exits).
+  - **Window submap (`Super+Alt+W`)**: Arrows snap halves, `1–4` snap quarters, `0` clear region, `c` center, `p` pin, `m` maximize-to-edges, `f` windowed fullscreen (also `Super+Alt+F`), `t` / `[` / `]` tab controls, `s` swap active workspaces across monitors (`Esc`/`Enter`/`q` exits).
+  - **Screen Zoom**: `Super+Alt+Scroll` or `Super+Alt+=/-` zooms about the pointer, `Super+Alt+0` resets zoom.
   - **Screencast submap (`Super+Alt+S`)**: `o` share output, `w` share window, `f` follow window, `m` follow output, `p` stop following, `x` clear (`Esc`/`Enter`/`q` exits).
 - **Diagnostics & Shortcuts**: `Super+Shift+R` validates and reloads (`desktop-reload`), `Super+Ctrl+Q` runs live compositor/display pipeline diagnostics (`desktop-doctor`), `Super+F1` searches keybinds (`desktop-shortcuts`), and `Super+Shift+/` toggles Umbriel's built-in cheatsheet.
 - **Shell, Prompt & Network**: Fish shell (`.config/fish/`) with Fisher, Tide prompt, Fastfetch, and `net-toggle` (`Super+U` / `net-tune` / `net-reset` / `net-status`) for CAKE bufferbloat tuning.
