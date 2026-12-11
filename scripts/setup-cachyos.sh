@@ -150,16 +150,30 @@ if pkg="$(pick_repo_pkg 7zip p7zip)"; then
     PACMAN_PKGS+=("$pkg")
 fi
 
-# Prefer official repo noctalia & noctalia-greeter when present; fall back to AUR below.
+# Prefer official repo stable packages when present; fall back to AUR -git below.
 AUR_PKGS=(
-    umbriel-git
-    luciole-git
     bibata-cursor-theme-bin
     zen-browser-bin
     mpvpaper
     pwvucontrol
     bitwarden-cli
 )
+
+if repo_has umbriel; then
+    PACMAN_PKGS+=(umbriel)
+else
+    AUR_PKGS+=(umbriel-git)
+fi
+
+if repo_has xdg-desktop-portal-umbriel; then
+    PACMAN_PKGS+=(xdg-desktop-portal-umbriel)
+fi
+
+if repo_has luciole; then
+    PACMAN_PKGS+=(luciole)
+else
+    AUR_PKGS+=(luciole-git)
+fi
 
 if repo_has noctalia; then
     PACMAN_PKGS+=(noctalia)
@@ -209,6 +223,11 @@ fi
 
 if (( CONFIGURE_SYSTEM )); then
     stamp="$(date +%Y%m%d-%H%M%S)"
+
+    if (( INSTALL_GAMING )) && getent group gamemode >/dev/null 2>&1 && ! id -nG "$USER" | grep -qw gamemode; then
+        log "Adding $USER to the gamemode group for CPU governor and sysctl privileges"
+        sudo usermod -aG gamemode "$USER"
+    fi
 
     if [[ -f "$REPO_DIR/system/sysctl/99-network-tuning.conf" ]]; then
         log "Installing BBR + fq sysctl tuning"

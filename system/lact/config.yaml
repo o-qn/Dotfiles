@@ -206,205 +206,205 @@ gpus:
         clockspeed_offset: 0
         voltage: 818
       60:
-        clockspeed_offset: 165
+        clockspeed_offset: 211
         voltage: 825
       61:
-        clockspeed_offset: 150
+        clockspeed_offset: 196
         voltage: 831
       62:
-        clockspeed_offset: 135
+        clockspeed_offset: 181
         voltage: 837
       63:
-        clockspeed_offset: 120
+        clockspeed_offset: 166
         voltage: 843
       64:
-        clockspeed_offset: 105
+        clockspeed_offset: 151
         voltage: 850
       65:
-        clockspeed_offset: 90
+        clockspeed_offset: 136
         voltage: 856
       66:
-        clockspeed_offset: 75
+        clockspeed_offset: 121
         voltage: 862
       67:
-        clockspeed_offset: 60
+        clockspeed_offset: 106
         voltage: 868
       68:
-        clockspeed_offset: 45
+        clockspeed_offset: 106
         voltage: 875
       69:
-        clockspeed_offset: 30
+        clockspeed_offset: 91
         voltage: 881
       70:
-        clockspeed_offset: 30
+        clockspeed_offset: 76
         voltage: 887
       71:
-        clockspeed_offset: 15
+        clockspeed_offset: 61
         voltage: 893
       72:
-        clockspeed_offset: 0
+        clockspeed_offset: 46
         voltage: 900
       73:
-        clockspeed_offset: -15
+        clockspeed_offset: 46
         voltage: 906
       74:
-        clockspeed_offset: -15
+        clockspeed_offset: 31
         voltage: 912
       75:
-        clockspeed_offset: -30
+        clockspeed_offset: 16
         voltage: 918
       76:
-        clockspeed_offset: -45
+        clockspeed_offset: 16
         voltage: 925
       77:
-        clockspeed_offset: -60
+        clockspeed_offset: 1
         voltage: 931
       78:
-        clockspeed_offset: -60
+        clockspeed_offset: -14
         voltage: 937
       79:
-        clockspeed_offset: -75
+        clockspeed_offset: -14
         voltage: 943
       80:
-        clockspeed_offset: -90
+        clockspeed_offset: -29
         voltage: 950
       81:
-        clockspeed_offset: -90
+        clockspeed_offset: -29
         voltage: 956
       82:
-        clockspeed_offset: -105
+        clockspeed_offset: -44
         voltage: 962
       83:
-        clockspeed_offset: -105
+        clockspeed_offset: -59
         voltage: 968
       84:
-        clockspeed_offset: -120
+        clockspeed_offset: -59
         voltage: 975
       85:
-        clockspeed_offset: -135
+        clockspeed_offset: -74
         voltage: 981
       86:
-        clockspeed_offset: -135
+        clockspeed_offset: -74
         voltage: 987
       87:
-        clockspeed_offset: -150
+        clockspeed_offset: -89
         voltage: 993
       88:
-        clockspeed_offset: -150
+        clockspeed_offset: -89
         voltage: 1000
       89:
-        clockspeed_offset: -165
+        clockspeed_offset: -104
         voltage: 1006
       90:
-        clockspeed_offset: -165
+        clockspeed_offset: -104
         voltage: 1012
       91:
-        clockspeed_offset: -180
+        clockspeed_offset: -104
         voltage: 1018
       92:
-        clockspeed_offset: -180
+        clockspeed_offset: -119
         voltage: 1025
       93:
-        clockspeed_offset: -180
+        clockspeed_offset: -119
         voltage: 1031
       94:
-        clockspeed_offset: -195
+        clockspeed_offset: -134
         voltage: 1037
       95:
-        clockspeed_offset: -195
+        clockspeed_offset: -134
         voltage: 1043
       96:
-        clockspeed_offset: -210
+        clockspeed_offset: -134
         voltage: 1050
       97:
-        clockspeed_offset: -210
+        clockspeed_offset: -134
         voltage: 1056
       98:
-        clockspeed_offset: -210
+        clockspeed_offset: -149
         voltage: 1062
       99:
-        clockspeed_offset: -210
+        clockspeed_offset: -149
         voltage: 1068
       100:
-        clockspeed_offset: -225
+        clockspeed_offset: -149
         voltage: 1075
       101:
-        clockspeed_offset: -225
+        clockspeed_offset: -149
         voltage: 1081
       102:
-        clockspeed_offset: -225
+        clockspeed_offset: -164
         voltage: 1087
       103:
-        clockspeed_offset: -225
+        clockspeed_offset: -164
         voltage: 1093
       104:
-        clockspeed_offset: -240
+        clockspeed_offset: -164
         voltage: 1100
       105:
-        clockspeed_offset: -240
+        clockspeed_offset: -164
         voltage: 1106
       106:
-        clockspeed_offset: -240
+        clockspeed_offset: -164
         voltage: 1112
       107:
-        clockspeed_offset: -240
+        clockspeed_offset: -164
         voltage: 1118
       108:
-        clockspeed_offset: -240
+        clockspeed_offset: -164
         voltage: 1125
       109:
-        clockspeed_offset: -240
+        clockspeed_offset: -179
         voltage: 1131
       110:
-        clockspeed_offset: -240
+        clockspeed_offset: -179
         voltage: 1137
       111:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1143
       112:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1150
       113:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1156
       114:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1162
       115:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1168
       116:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1175
       117:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1181
       118:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1187
       119:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1193
       120:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1200
       121:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1206
       122:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1212
       123:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1218
       124:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1225
       125:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1231
       126:
-        clockspeed_offset: -255
+        clockspeed_offset: -179
         voltage: 1237
 profiles:
   default:
