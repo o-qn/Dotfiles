@@ -38,6 +38,14 @@ output = "portrait"
 [widget.umbriel-status]
 type = "desktop/umbriel-layout:status"
 
+[widget.notes]
+type = "noctalia/notes:notes"
+
+[widget.timer]
+type = "noctalia/timer:bar"
+bar_display_mode = "smart"
+show_time = true
+
 # Wallpaper pickers live inside the Control Center.
 
 [[control_center.shortcuts]]
@@ -60,3 +68,6 @@ type = "noctalia/wallhaven:shortcut"
 
 [[control_center.shortcuts]]
 type = "noctalia/mpvpaper:shortcut"
+
+[[control_center.shortcuts]]
+type = "noctalia/timer:toggle"

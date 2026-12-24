@@ -8,7 +8,7 @@ order = [ "default" ]
     border_width = 1
     center = [ "clock", "cat" ]
     concave_edge_corners = false
-    end = [ "tray", "keyboard_layout", "network", "media", "volume", "notifications", "bluetooth", "control-center" ]
+    end = [ "tray", "keyboard_layout", "network", "media", "timer", "notes", "volume", "notifications", "bluetooth", "control-center" ]
     margin_edge = 8
     margin_ends = 10
     margin_opposite_edge = 0
@@ -117,6 +117,7 @@ widget_order = []
 [notification]
 background_opacity = 0.78000000000000003
 history_retention_hours = 24
+layer = "top"
 max_visible = 4
 offset_y = 12
 position = "top_right"
@@ -126,9 +127,10 @@ background_opacity = 0.71999999999999997
 position = "bottom_center"
 
 [plugins]
-enabled = [ "noctalia/wallhaven", "noctalia/mpvpaper", "noctalia/bongocat", "noctalia/bitwarden", "desktop/displays", "desktop/umbriel-layout" ]
+enabled = [ "noctalia/wallhaven", "noctalia/mpvpaper", "noctalia/bongocat", "noctalia/bitwarden", "noctalia/notes", "noctalia/timer", "desktop/displays", "desktop/umbriel-layout" ]
 
 [shell]
+app_icon_source = "window"
 clipboard_enabled = true
 clipboard_history_max_entries = 150
 clipboard_image_action_command = "/home/qn/.local/bin/desktop-ocr"
@@ -236,7 +238,9 @@ show_glyph = false
 show_label = true
 
 [widget.media]
+circular_album_art = true
 max_length = 190
+title_scroll = "while_playing"
 
 [widget.network]
 enabled = false

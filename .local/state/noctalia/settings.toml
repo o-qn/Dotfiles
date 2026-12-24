@@ -2,7 +2,7 @@ config_version = 20
 
 [bar.default]
 center = [ "clock", "cat", "volume" ]
-end = [ "tray", "keyboard_layout", "network", "media", "notifications", "bluetooth", "control-center" ]
+end = [ "tray", "keyboard_layout", "network", "media", "timer", "notes", "notifications", "bluetooth", "control-center" ]
 start = [ "launcher", "ws1-main", "workspaces", "workspace-add-main", "active_window", "layout-main", "umbriel-status" ]
 
     [bar.default.monitor."Sceptre L24"]
@@ -173,7 +173,9 @@ enabled = [
     "noctalia/bongocat",
     "noctalia/bitwarden",
     "desktop/displays",
-    "desktop/umbriel-layout"
+    "desktop/umbriel-layout",
+    "noctalia/notes",
+    "noctalia/timer"
 ]
 
 [theme]
