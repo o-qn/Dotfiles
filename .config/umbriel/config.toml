@@ -25,8 +25,10 @@ files = [
 [general]
 autostart = [
     "noctalia --daemon",
+    "easyeffects --service-mode --hide-window",
     "~/.local/bin/umbriel-ctl apply-state",
     "~/.local/bin/umbriel-watcher",
+    "~/.local/bin/desktop-ocr-daemon",
 ]
 xwayland_native_resolution = true
 xwayland_primary_output = "DP-2"
@@ -40,6 +42,7 @@ ELECTRON_OZONE_PLATFORM_HINT = "auto"
 XCURSOR_SIZE = "24"
 XCURSOR_THEME = "Bibata-Modern-Ice"
 WAYLANDDRV_PRIMARY_MONITOR = "DP-2"
+_JAVA_AWT_WM_NONREPARENTING = "1"
 
 # ─── Monitors / Outputs ──────────────────────────────────────────────────────
 # Portrait left monitor (DP-3: Sceptre L24, 1080x1920 @ (0, 11))
@@ -336,11 +339,13 @@ blur = false
 "Mod+L"               = "spawn noctalia msg session lock"
 "Alt+Tab"             = "spawn noctalia msg window-switcher"
 
-# Screenshots via Noctalia
+# Screenshots & OCR via Noctalia
 "Ctrl+Alt+S"          = "spawn noctalia msg screenshot-region"
 "Print"               = "spawn noctalia msg screenshot-region"
 "Ctrl+Alt+F"          = "spawn noctalia msg screenshot-fullscreen"
 "Ctrl+Alt+A"          = "spawn noctalia msg screenshot-annotate"
+"Ctrl+Alt+O"          = "spawn ~/.local/bin/desktop-ocr --region"
+"Ctrl+Alt+Shift+O"    = "spawn ~/.local/bin/desktop-ocr --clipboard"
 
 # Media & Hardware keys via Noctalia (works when locked)
 "XF86AudioRaiseVolume"  = { action = "spawn noctalia msg volume-up 5", allow_when_locked = true, repeat = true }

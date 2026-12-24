@@ -35,6 +35,7 @@ Desktop configs are deployed to `~/.config/` and `~/.local/` via `python3 instal
   - **Screen Zoom**: `Super+Alt+Scroll` or `Super+Alt+=/-` zooms about the pointer, `Super+Alt+0` resets zoom.
   - **Screencast submap (`Super+Alt+S`)**: `o` share output, `w` share window, `f` follow window, `m` follow output, `p` stop following, `x` clear (`Esc`/`Enter`/`q` exits).
 - **Diagnostics & Shortcuts**: `Super+Shift+R` validates and reloads (`desktop-reload`), `Super+Ctrl+Q` runs live compositor/display pipeline diagnostics (`desktop-doctor`), `Super+F1` searches keybinds (`desktop-shortcuts`), and `Super+Shift+/` toggles Umbriel's built-in cheatsheet.
+- **Screenshot OCR (EN / AR / Numbers)**: `Ctrl+Alt+O` uses Noctalia's native freeze-screen confirm-region selector to OCR directly to clipboard without saving (`Ctrl+Alt+Shift+O` or the `Super+V` clipboard preview action button OCRs an existing clipboard image). Powered by a warm local PP-OCRv5 ONNX daemon (`bash scripts/setup-ocr.sh`).
 - **Shell, Prompt & Network**: Fish shell (`.config/fish/`) with Fisher, Tide prompt, Fastfetch, and `net-toggle` (`Super+U` / `net-tune` / `net-reset` / `net-status`) for CAKE bufferbloat tuning.
 - **Theming & Defaults**: `scripts/apply-theme.sh` renders Noctalia palettes (including Luciole `colors.toml` and GTK4 for Loupe) and sets Luciole (`inode/directory` + FileChooser portal) and Loupe (`image/*`) as system defaults.
 - **External-monitor brightness**: `bash scripts/setup-brightness.sh` (sudo required).

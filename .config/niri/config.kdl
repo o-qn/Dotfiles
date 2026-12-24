@@ -234,11 +234,13 @@ binds {
     Mod+L       { spawn "noctalia" "msg" "session" "lock"; }
     Alt+Tab     { spawn "noctalia" "msg" "window-switcher"; }
 
-    // Screenshots via Noctalia
+    // Screenshots & OCR via Noctalia
     Ctrl+Alt+S  { spawn "noctalia" "msg" "screenshot-region"; }
     Print       { spawn "noctalia" "msg" "screenshot-region"; }
     Ctrl+Alt+F  { spawn "noctalia" "msg" "screenshot-fullscreen"; }
     Ctrl+Alt+A  { spawn "noctalia" "msg" "screenshot-annotate"; }
+    Ctrl+Alt+O  { spawn-sh "~/.local/bin/desktop-ocr --region"; }
+    Ctrl+Alt+Shift+O { spawn-sh "~/.local/bin/desktop-ocr --clipboard"; }
 
     // Media & Hardware keys via Noctalia
     XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up" "5"; }

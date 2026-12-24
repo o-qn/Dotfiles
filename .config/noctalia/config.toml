@@ -131,6 +131,7 @@ enabled = [ "noctalia/wallhaven", "noctalia/mpvpaper", "noctalia/bongocat", "noc
 [shell]
 clipboard_enabled = true
 clipboard_history_max_entries = 150
+clipboard_image_action_command = "/home/qn/.local/bin/desktop-ocr"
 font_family = "Noto Sans"
 polkit_agent = true
 setup_wizard_enabled = false

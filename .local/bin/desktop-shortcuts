@@ -78,6 +78,8 @@ UMBRIEL_ACTION_DESCRIPTIONS = {
     "spawn ~/.local/bin/desktop-reload umbriel": "Validate and reload configuration",
     "spawn ~/.local/bin/umbriel-toggle-vrr": "Cycle Variable Refresh Rate (VRR) mode",
     "spawn ~/.local/bin/net-toggle": "Toggle network tuning (CAKE / default)",
+    "spawn ~/.local/bin/desktop-ocr --region": "OCR screen region to clipboard (EN/AR)",
+    "spawn ~/.local/bin/desktop-ocr --clipboard": "OCR clipboard image to clipboard (EN/AR)",
     "spawn ~/.local/bin/desktop-displays toggle portrait": "Toggle portrait monitor safely",
     "config-reload": "Reload Umbriel configuration",
     "output-toggle DP-3": "Toggle portrait monitor (DP-3)",
@@ -308,6 +310,8 @@ def describe_niri_action(action: str, title_override: str | None) -> str:
         return "Toggle Variable Refresh Rate (VRR)"
     if "net-toggle" in action:
         return "Toggle network tuning (CAKE / default)"
+    if "desktop-ocr" in action:
+        return "OCR clipboard image to clipboard (EN/AR)" if "--clipboard" in action else "OCR screen region to clipboard (EN/AR)"
     if "DP-3" in action:
         return "Toggle portrait monitor"
     m = re.match(r"^focus-workspace (\d+)$", action)
@@ -358,6 +362,8 @@ def describe_umbriel_action(action: str) -> str:
         return "Validate and reload configuration"
     if "net-toggle" in action:
         return "Toggle network tuning (CAKE / default)"
+    if "desktop-ocr" in action:
+        return "OCR clipboard image to clipboard (EN/AR)" if "--clipboard" in action else "OCR screen region to clipboard (EN/AR)"
     if "desktop-displays" in action and "portrait" in action:
         return "Toggle portrait monitor safely"
     m = re.match(r"^workspace-switch (?:--index )?(\d+)$", action)
