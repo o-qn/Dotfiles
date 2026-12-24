@@ -132,6 +132,7 @@ PACMAN_PKGS=(
     bat
     ripgrep
     python
+    uv
     nodejs
     npm
     ddcutil
@@ -324,9 +325,10 @@ Bootstrap complete! Next steps:
   3. Inside your Umbriel session, finish theming, plugins, and hardware setup:
        bash "$REPO_DIR/scripts/apply-theme.sh"
        noctalia msg plugins update official
-       for p in noctalia/bitwarden noctalia/bongocat noctalia/mpvpaper noctalia/wallhaven; do
+       for p in noctalia/bitwarden noctalia/bongocat noctalia/mpvpaper noctalia/wallhaven noctalia/notes noctalia/timer; do
            noctalia msg plugins enable "\$p" || true
        done
+       bash "$REPO_DIR/scripts/setup-ocr.sh"
        bash "$REPO_DIR/scripts/setup-brightness.sh"
        bash "$REPO_DIR/scripts/setup-noctalia-plugins.sh"
        bash "$REPO_DIR/scripts/setup-snapper.sh"

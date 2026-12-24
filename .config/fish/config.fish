@@ -22,6 +22,16 @@ if test -f ~/.fish_profile
     source ~/.fish_profile
 end
 
+# Prune orphaned Tide per-PID universal prompt vars left by killed shells
+if status is-interactive
+    for var in (set -U --names | string match -r '^_tide_prompt_[0-9]+$')
+        set -l pid (string replace '_tide_prompt_' '' -- $var)
+        if not test -d "/proc/$pid"
+            set -eU $var
+        end
+    end
+end
+
 ## CachyOS Bang-Bang Functions (enables !! and !$)
 function __history_previous_command
     switch (commandline -t)
