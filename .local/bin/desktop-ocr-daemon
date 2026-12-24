@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Warm Unix-socket OCR daemon powered by RapidOCR PP-OCRv5 (English + Arabic + Numbers)."""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import struct
+import sys
+import time
+from typing import Any
+
+OCR_HOME = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "desktop-ocr"
+VENV_PYTHON = OCR_HOME / ".venv/bin/python"
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+LOCK_FILE = RUNTIME_DIR / "desktop-ocr.lock"
+SOCK_FILE = RUNTIME_DIR / "desktop-ocr.sock"
+MAX_IMAGE_BYTES = 32 * 1024 * 1024
+
+# Re-exec inside the isolated OCR virtualenv when invoked with system python3.
+if VENV_PYTHON.is_file() and Path(sys.prefix).resolve() != VENV_PYTHON.parent.parent.resolve():
+    os.execv(str(VENV_PYTHON), [str(VENV_PYTHON), __file__, *sys.argv[1:]])
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR  # noqa: E402
+from rapidocr.ch_ppocr_rec.typings import TextRecInput  # noqa: E402
+
+ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
+ARABIC_DIGIT_RE = re.compile(r"[\u0660-\u0669\u06F0-\u06F9]")
+NUM_PUNCT_RE = re.compile(r"^[0-9\u0660-\u0669\u06F0-\u06F9.,:%+\-/()]+$")
+FARSI_YEH_MEDIAL_RE = re.compile(r"\u06CC(?=[\u0621-\u064A\u0671-\u06D3])")
+
+
+def normalize_arabic(text: str) -> str:
+    """Normalize Persian Kaf/Yeh codepoints emitted by PP-OCRv5 to standard Arabic."""
+    if "\u06A9" in text:
+        text = text.replace("\u06A9", "\u0643")
+    if "\u06CC" in text:
+        text = FARSI_YEH_MEDIAL_RE.sub("\u064A", text).replace("\u06CC", "\u0649")
+    return text
+
+
+def recv_exact(conn: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = conn.recv(n - len(buf))
+        if not chunk:
+            raise EOFError("unexpected EOF on OCR socket")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def decode_image(raw: bytes) -> np.ndarray | None:
+    arr = np.frombuffer(raw, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
+    if img is None or img.size == 0:
+        return None
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    elif img.shape[2] == 4:
+        # Composite alpha over a neutral backdrop matching opaque border luminance.
+        alpha = img[:, :, 3:4].astype(np.float32) / 255.0
+        bgr = img[:, :, :3].astype(np.float32)
+        opaque = bgr[img[:, :, 3] > 200]
+        bg_val = 20.0 if (opaque.size > 0 and float(opaque.mean()) > 128.0) else 255.0
+        comp = bgr * alpha + bg_val * (1.0 - alpha)
+        img = np.clip(comp, 0, 255).astype(np.uint8)
+    return img
+
+
+def prepare_image(img_bgr: np.ndarray) -> np.ndarray:
+    h, w = img_bgr.shape[:2]
+    # Upscale tiny screenshots (single-line chips / small numbers) for crisp detection.
+    if min(h, w) < 64:
+        scale = min(3.0, 96.0 / max(1, min(h, w)))
+        img_bgr = cv2.resize(
+            img_bgr,
+            (max(1, int(round(w * scale))), max(1, int(round(h * scale)))),
+            interpolation=cv2.INTER_CUBIC,
+        )
+    # Add edge-replicated padding so tight selections don't clip border characters.
+    pad = 16
+    return cv2.copyMakeBorder(img_bgr, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+
+
+class HybridOCREngine:
+    def __init__(self) -> None:
+        threads = max(2, min(6, (os.cpu_count() or 4) // 2))
+        self.ocr_ar = RapidOCR(params={
+            "Det.ocr_version": OCRVersion.PPOCRV5,
+            "Det.model_type": ModelType.MOBILE,
+            "Det.unclip_ratio": 1.35,
+            "Det.box_thresh": 0.45,
+            "Rec.ocr_version": OCRVersion.PPOCRV5,
+            "Rec.model_type": ModelType.MOBILE,
+            "Rec.lang_type": LangRec.ARABIC,
+            "Rec.rec_batch_num": 16,
+            "Global.use_cls": False,
+            "EngineConfig.onnxruntime.intra_op_num_threads": threads,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+        })
+        self.ocr_en = RapidOCR(params={
+            "Det.ocr_version": OCRVersion.PPOCRV5,
+            "Det.model_type": ModelType.MOBILE,
+            "Rec.ocr_version": OCRVersion.PPOCRV5,
+            "Rec.model_type": ModelType.MOBILE,
+            "Rec.lang_type": LangRec.EN,
+            "Rec.rec_batch_num": 16,
+            "Global.use_cls": False,
+            "EngineConfig.onnxruntime.intra_op_num_threads": threads,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+        })
+        # Warm up det + both rec sessions at startup so first request is instant.
+        dummy_det = np.full((64, 256, 3), 255, dtype=np.uint8)
+        dummy_rec = np.full((48, 160, 3), 255, dtype=np.uint8)
+        self.ocr_ar(dummy_det, use_det=True, use_cls=False, use_rec=False)
+        self.ocr_ar(dummy_rec, use_det=False, use_cls=False, use_rec=True)
+        self.ocr_en(dummy_rec, use_det=False, use_cls=False, use_rec=True)
+
+    def recognize_bytes(self, raw: bytes) -> tuple[str, int]:
+        t0 = time.perf_counter()
+        raw_img = decode_image(raw)
+        if raw_img is None:
+            raise ValueError("invalid or unsupported image data")
+
+        img = prepare_image(raw_img)
+        h_img, w_img = img.shape[:2]
+
+        det_res = self.ocr_ar.text_det(img)
+        det_boxes = det_res.boxes if det_res is not None else None
+
+        # Tight single-word/number crop fallback when detector finds no boxes.
+        if det_boxes is None or len(det_boxes) == 0:
+            rec_ar = self.ocr_ar.text_rec(TextRecInput(img=[raw_img]))
+            txt = (rec_ar.txts[0] if rec_ar.txts else "").strip()
+            score = float(rec_ar.scores[0]) if rec_ar.scores else 0.0
+            if txt and not ARABIC_RE.search(txt) and not ARABIC_DIGIT_RE.search(txt):
+                rec_en = self.ocr_en.text_rec(TextRecInput(img=[raw_img]))
+                en_txt = (rec_en.txts[0] if rec_en.txts else "").strip()
+                en_score = float(rec_en.scores[0]) if rec_en.scores else 0.0
+                if en_txt and en_score >= max(0.45, score - 0.1):
+                    txt = en_txt
+            elif score < 0.35:
+                txt = ""
+            return normalize_arabic(txt), int(round((time.perf_counter() - t0) * 1000))
+
+        boxes: list[dict[str, Any]] = []
+        crops: list[np.ndarray] = []
+        for box in det_boxes:
+            xs = [float(p[0]) for p in box]
+            ys = [float(p[1]) for p in box]
+            x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+            # Zero extra horizontal pad prevents adjacent Arabic word bleed.
+            ix0, iy0 = max(0, int(x0)), max(0, int(y0) - 1)
+            ix1, iy1 = min(w_img, int(x1)), min(h_img, int(y1) + 1)
+            if ix1 <= ix0 or iy1 <= iy0:
+                continue
+            boxes.append({
+                "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+                "h": max(1.0, y1 - y0),
+                "yc": (y0 + y1) / 2.0,
+            })
+            crops.append(img[iy0:iy1, ix0:ix1])
+
+        if not crops:
+            return "", int(round((time.perf_counter() - t0) * 1000))
+
+        # Pass 1: Arabic + English + Eastern/Western digits PP-OCRv5 on all detected word boxes.
+        rec_ar = self.ocr_ar.text_rec(TextRecInput(img=crops))
+        items: list[dict[str, Any]] = []
+        for b, txt, score in zip(boxes, rec_ar.txts or [], rec_ar.scores or []):
+            txt = normalize_arabic(txt.strip())
+            if not txt or float(score) < 0.35:
+                continue
+            b["txt"] = txt
+            b["score"] = float(score)
+            b["is_ar"] = bool(ARABIC_RE.search(txt) or ARABIC_DIGIT_RE.search(txt))
+            items.append(b)
+
+        if not items:
+            return "", int(round((time.perf_counter() - t0) * 1000))
+
+        # Cluster word boxes into visual lines by vertical overlap / y-center proximity.
+        items.sort(key=lambda it: it["yc"])
+        lines: list[list[dict[str, Any]]] = []
+        for it in items:
+            placed = False
+            for line in lines:
+                ly0 = min(x["y0"] for x in line)
+                ly1 = max(x["y1"] for x in line)
+                lc = (ly0 + ly1) / 2.0
+                lh = max(1.0, ly1 - ly0)
+                overlap = min(it["y1"], ly1) - max(it["y0"], ly0)
+                if abs(it["yc"] - lc) <= 0.5 * max(lh, it["h"]) or overlap >= 0.4 * min(lh, it["h"]):
+                    line.append(it)
+                    placed = True
+                    break
+            if not placed:
+                lines.append([it])
+        lines.sort(key=lambda line: sum(x["yc"] for x in line) / len(line))
+
+        # Merge contiguous non-Arabic runs for crisp English/code/symbol recognition,
+        # while keeping Arabic boxes at word level so long RTL lines are never truncated.
+        en_refine_jobs: list[tuple[int, int, np.ndarray]] = []
+        line_segments: list[list[dict[str, Any]]] = []
+
+        for li, line in enumerate(lines):
+            line.sort(key=lambda x: x["x0"])
+            segs: list[dict[str, Any]] = []
+            i = 0
+            while i < len(line):
+                cur = line[i]
+                if cur["is_ar"]:
+                    segs.append({
+                        "x0": cur["x0"], "x1": cur["x1"], "h": cur["h"],
+                        "txt": cur["txt"], "is_ar": True,
+                    })
+                    i += 1
+                    continue
+
+                run = [cur]
+                j = i + 1
+                while j < len(line) and not line[j]["is_ar"]:
+                    prev = run[-1]
+                    nxt = line[j]
+                    avg_h = (prev["h"] + nxt["h"]) / 2.0
+                    gap = nxt["x0"] - prev["x1"]
+                    cand_w = max(nxt["x1"], max(x["x1"] for x in run)) - min(nxt["x0"], min(x["x0"] for x in run))
+                    cand_h = max(1.0, max(nxt["y1"], max(x["y1"] for x in run)) - min(nxt["y0"], min(x["y0"] for x in run)))
+                    if gap <= 0.8 * avg_h and (cand_w / cand_h) <= 24.0:
+                        run.append(nxt)
+                        j += 1
+                    else:
+                        break
+
+                x0 = min(x["x0"] for x in run)
+                y0 = min(x["y0"] for x in run)
+                x1 = max(x["x1"] for x in run)
+                y1 = max(x["y1"] for x in run)
+                ix0, iy0 = max(0, int(x0) - 4), max(0, int(y0) - 3)
+                ix1, iy1 = min(w_img, int(x1) + 4), min(h_img, int(y1) + 3)
+                fallback_txt = " ".join(x["txt"] for x in run)
+                seg_idx = len(segs)
+                segs.append({
+                    "x0": x0, "x1": x1, "h": max(1.0, y1 - y0),
+                    "txt": fallback_txt, "is_ar": False,
+                })
+                en_refine_jobs.append((li, seg_idx, img[iy0:iy1, ix0:ix1]))
+                i = j
+            line_segments.append(segs)
+
+        # Pass 2: EN PP-OCRv5 on merged English/code/number spans.
+        if en_refine_jobs:
+            rec_en = self.ocr_en.text_rec(TextRecInput(img=[job[2] for job in en_refine_jobs]))
+            for (li, seg_idx, _), en_txt, en_score in zip(
+                en_refine_jobs, rec_en.txts or [], rec_en.scores or []
+            ):
+                en_txt = en_txt.strip()
+                if en_txt and float(en_score) >= 0.45:
+                    line_segments[li][seg_idx]["txt"] = en_txt
+
+        # Assemble lines in natural reading order (RTL for Arabic lines, LTR with embedded RTL reversal for mixed).
+        out_lines: list[str] = []
+        for segs in line_segments:
+            if not segs:
+                continue
+            all_text = "".join(s["txt"] for s in segs)
+            ar_chars = len(ARABIC_RE.findall(all_text))
+            lat_chars = sum(1 for c in all_text if "a" <= c.lower() <= "z")
+            is_rtl = ar_chars > lat_chars
+
+            if is_rtl:
+                segs.sort(key=lambda s: -s["x1"])
+            else:
+                segs.sort(key=lambda s: s["x0"])
+                reordered: list[dict[str, Any]] = []
+                k = 0
+                while k < len(segs):
+                    if segs[k]["is_ar"]:
+                        m = k + 1
+                        while m < len(segs) and (segs[m]["is_ar"] or bool(NUM_PUNCT_RE.match(segs[m]["txt"]))):
+                            m += 1
+                        reordered.extend(reversed(segs[k:m]))
+                        k = m
+                    else:
+                        reordered.append(segs[k])
+                        k += 1
+                segs = reordered
+
+            parts = [segs[0]["txt"]]
+            for prev, cur in zip(segs, segs[1:]):
+                gap = (prev["x0"] - cur["x1"]) if is_rtl else (cur["x0"] - prev["x1"])
+                avg_h = (prev["h"] + cur["h"]) / 2.0
+                sep = "    " if gap > 2.5 * avg_h else " "
+                parts.append(sep + cur["txt"])
+            out_lines.append("".join(parts))
+
+        elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+        return "\n".join(out_lines), elapsed_ms
+
+
+def main() -> int:
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    lock_handle = LOCK_FILE.open("w", encoding="utf-8")
+    try:
+        fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return 0
+    lock_handle.write(f"{os.getpid()}\n")
+    lock_handle.flush()
+
+    engine = HybridOCREngine()
+
+    SOCK_FILE.unlink(missing_ok=True)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    old_umask = os.umask(0o177)
+    try:
+        server.bind(str(SOCK_FILE))
+    finally:
+        os.umask(old_umask)
+    server.listen(8)
+    server.settimeout(1.0)
+
+    stop_flag = False
+
+    def handle_signal(_signum: int, _frame: Any) -> None:
+        nonlocal stop_flag
+        stop_flag = True
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+
+    try:
+        while not stop_flag:
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                if stop_flag:
+                    break
+                raise
+            with conn:
+                conn.settimeout(15.0)
+                try:
+                    header = recv_exact(conn, 4)
+                    (length,) = struct.unpack("!I", header)
+                    if length == 0:
+                        resp = {"ok": True, "pong": True}
+                    elif length > MAX_IMAGE_BYTES:
+                        resp = {"ok": False, "error": "image exceeds 32 MiB limit"}
+                    else:
+                        payload = recv_exact(conn, length)
+                        text, ms = engine.recognize_bytes(payload)
+                        resp = {"ok": True, "text": text, "ms": ms}
+                except Exception as exc:
+                    resp = {"ok": False, "error": str(exc)}
+                encoded = json.dumps(resp, ensure_ascii=False).encode("utf-8")
+                try:
+                    conn.sendall(struct.pack("!I", len(encoded)) + encoded)
+                except OSError:
+                    pass
+    finally:
+        server.close()
+        SOCK_FILE.unlink(missing_ok=True)
+        try:
+            fcntl.flock(lock_handle, fcntl.LOCK_UN)
+            lock_handle.close()
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

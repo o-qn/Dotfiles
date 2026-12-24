@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Fast local OCR client for Noctalia screenshots & clipboard (English + Arabic + Numbers)."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+SOCK_FILE = RUNTIME_DIR / "desktop-ocr.sock"
+DAEMON_BIN = Path(__file__).resolve().with_name("desktop-ocr-daemon")
+OCR_VENV_PY = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "desktop-ocr/.venv/bin/python"
+
+
+def notify(title: str, body: str) -> None:
+    if shutil.which("noctalia"):
+        res = subprocess.run(
+            ["noctalia", "msg", "notification-show", title, body],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0:
+            return
+    if shutil.which("notify-send"):
+        subprocess.run(
+            ["notify-send", "-u", "low", "-t", "3000", title, body],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def copy_text(text: str) -> None:
+    if shutil.which("wl-copy"):
+        # wl-copy forks a background selection holder; detach stdout/stderr so pipes don't block.
+        proc = subprocess.run(
+            ["wl-copy", "--type", "text/plain;charset=utf-8"],
+            input=text.encode("utf-8"),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return
+    if shutil.which("noctalia"):
+        subprocess.run(
+            ["noctalia", "msg", "clipboard-copy", "--", text],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def recv_exact(conn: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = conn.recv(n - len(buf))
+        if not chunk:
+            raise EOFError("unexpected EOF from desktop-ocr-daemon")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def ensure_daemon(timeout_s: float = 15.0) -> None:
+    if SOCK_FILE.is_socket():
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(1.5)
+                s.connect(str(SOCK_FILE))
+                s.sendall(struct.pack("!I", 0))
+                hdr = recv_exact(s, 4)
+                (n,) = struct.unpack("!I", hdr)
+                _ = recv_exact(s, n)
+                return
+        except OSError:
+            pass
+
+    if not OCR_VENV_PY.is_file():
+        raise RuntimeError("OCR environment not installed. Run: bash ~/Dotfiles/scripts/setup-ocr.sh")
+
+    subprocess.Popen(
+        [str(OCR_VENV_PY), str(DAEMON_BIN)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if SOCK_FILE.is_socket():
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                    s.settimeout(1.5)
+                    s.connect(str(SOCK_FILE))
+                    s.sendall(struct.pack("!I", 0))
+                    hdr = recv_exact(s, 4)
+                    (n,) = struct.unpack("!I", hdr)
+                    _ = recv_exact(s, n)
+                    return
+            except OSError:
+                pass
+        time.sleep(0.1)
+    raise RuntimeError("timed out waiting for desktop-ocr-daemon to start")
+
+
+def request_ocr(image_bytes: bytes) -> tuple[str, int]:
+    ensure_daemon()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(30.0)
+        s.connect(str(SOCK_FILE))
+        s.sendall(struct.pack("!I", len(image_bytes)) + image_bytes)
+        hdr = recv_exact(s, 4)
+        (n,) = struct.unpack("!I", hdr)
+        resp = json.loads(recv_exact(s, n).decode("utf-8"))
+    if not resp.get("ok"):
+        raise RuntimeError(str(resp.get("error") or "OCR failed"))
+    return str(resp.get("text") or ""), int(resp.get("ms") or 0)
+
+
+def launch_region(instant: bool) -> int:
+    if not shutil.which("noctalia"):
+        print("desktop-ocr: noctalia not found", file=sys.stderr)
+        return 1
+    self_cmd = shlex.quote(str(Path(__file__).resolve()))
+    cmd = [
+        "noctalia", "msg", "screenshot-region",
+        "--no-save-to-file",
+        "--no-copy-to-clipboard",
+        "--no-annotate",
+        "--freeze-screen",
+        "--no-confirm-region" if instant else "--confirm-region",
+        "--pipe-to-command",
+        "--pipe-command", self_cmd,
+    ]
+    return subprocess.run(cmd, check=False).returncode
+
+
+def read_clipboard_image() -> bytes:
+    if not shutil.which("wl-paste"):
+        raise RuntimeError("wl-paste not found")
+    for mime in ("image/png", "image/jpeg", "image/webp"):
+        proc = subprocess.run(["wl-paste", "--type", mime], capture_output=True, check=False)
+        if proc.returncode == 0 and proc.stdout:
+            return proc.stdout
+    raise RuntimeError("No image currently in clipboard")
+
+
+def format_preview(text: str, limit: int = 160) -> str:
+    compact = " ".join(text.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 1] + "…"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", nargs="?", help="Image file path (reads PNG from stdin when omitted)")
+    parser.add_argument("--region", action="store_true", help="Select a screen region via Noctalia and OCR it")
+    parser.add_argument("--instant", action="store_true", help="With --region, OCR immediately on mouse release without confirm")
+    parser.add_argument("--clipboard", action="store_true", help="OCR the image currently in the Wayland clipboard")
+    parser.add_argument("--stdout", action="store_true", help="Print extracted text to stdout instead of copying")
+    parser.add_argument("--quiet", action="store_true", help="Suppress desktop notifications")
+    args = parser.parse_args(argv)
+
+    if args.region:
+        return launch_region(instant=args.instant)
+
+    try:
+        if args.clipboard:
+            data = read_clipboard_image()
+        elif args.image and args.image != "-":
+            data = Path(args.image).expanduser().read_bytes()
+        elif not sys.stdin.isatty():
+            data = sys.stdin.buffer.read()
+        else:
+            return launch_region(instant=args.instant)
+
+        if not data:
+            return 0
+
+        text, ms = request_ocr(data)
+        if args.stdout:
+            sys.stdout.write(text + ("\n" if text else ""))
+            return 0
+
+        if not text.strip():
+            if not args.quiet:
+                notify("OCR", "No text detected in selection")
+            return 0
+
+        copy_text(text)
+        if not args.quiet:
+            line_count = len(text.splitlines())
+            unit = "line" if line_count == 1 else "lines"
+            notify(f"OCR Copied ({line_count} {unit} · {ms}ms)", format_preview(text))
+        return 0
+    except Exception as exc:
+        if not args.quiet and not args.stdout:
+            notify("OCR Failed", str(exc))
+        print(f"desktop-ocr: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
