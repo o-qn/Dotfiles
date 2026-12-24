@@ -156,6 +156,7 @@ name = "term"
 spawn_when_empty = "kitty --class scratchpad-term"
 hide_when_empty = true
 proportional_size = true
+capture_launches = false
 
 [layout]
 mode = "scrolling"
@@ -321,16 +322,23 @@ blur_optimized = false
 match.namespace = "^noctalia-(dock|.*click-shield.*|backdrop.*|wallpaper.*|background.*|screen-corner.*|LockScreen.*)$"
 blur = false
 
+# Privacy: keep notification toasts out of screen shares, recordings, and screenshots
+[[layer_rule]]
+match.namespace = "^noctalia-notification$"
+block_capture = true
+
 # ─── Keybindings (Exact Niri + Hyprland Muscle Memory) ───────────────────────
 
 [keybinds]
 # Noctalia Desktop Shell Hooks
 "Mod+R"               = "spawn noctalia msg panel-toggle launcher"
 "Mod+D"               = { action = "overview-toggle", repeat = false }
+"Mod+Tab"             = { action = "overview-toggle spread", repeat = false }
 "Mod+V"               = "spawn noctalia msg panel-toggle clipboard"
 "Mod+M"               = "spawn noctalia msg panel-toggle session"
 "Mod+T"               = "spawn noctalia msg panel-toggle control-center"
 "Mod+N"               = "spawn noctalia msg panel-toggle control-center notifications"
+"Mod+Shift+N"         = "spawn noctalia msg panel-toggle noctalia/notes:panel"
 "Mod+Ctrl+N"          = "spawn noctalia msg notification-dnd-toggle"
 "Mod+W"               = "spawn noctalia msg panel-toggle wallpaper"
 "Mod+Ctrl+S"          = "spawn noctalia msg settings-toggle"
@@ -339,11 +347,13 @@ blur = false
 "Mod+L"               = "spawn noctalia msg session lock"
 "Alt+Tab"             = "spawn noctalia msg window-switcher"
 
-# Screenshots & OCR via Noctalia
+# Screenshots, Color Picker & OCR via Noctalia
 "Ctrl+Alt+S"          = "spawn noctalia msg screenshot-region"
 "Print"               = "spawn noctalia msg screenshot-region"
+"Ctrl+Alt+W"          = "spawn noctalia msg screenshot-window"
 "Ctrl+Alt+F"          = "spawn noctalia msg screenshot-fullscreen"
 "Ctrl+Alt+A"          = "spawn noctalia msg screenshot-annotate"
+"Ctrl+Alt+C"          = "spawn noctalia msg color-pick"
 "Ctrl+Alt+O"          = "spawn ~/.local/bin/desktop-ocr --region"
 "Ctrl+Alt+Shift+O"    = "spawn ~/.local/bin/desktop-ocr --clipboard"
 

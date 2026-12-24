@@ -234,11 +234,13 @@ binds {
     Mod+L       { spawn "noctalia" "msg" "session" "lock"; }
     Alt+Tab     { spawn "noctalia" "msg" "window-switcher"; }
 
-    // Screenshots & OCR via Noctalia
+    // Screenshots, Color Picker & OCR via Noctalia
     Ctrl+Alt+S  { spawn "noctalia" "msg" "screenshot-region"; }
     Print       { spawn "noctalia" "msg" "screenshot-region"; }
+    Ctrl+Alt+W  { spawn "noctalia" "msg" "screenshot-window"; }
     Ctrl+Alt+F  { spawn "noctalia" "msg" "screenshot-fullscreen"; }
     Ctrl+Alt+A  { spawn "noctalia" "msg" "screenshot-annotate"; }
+    Ctrl+Alt+C  { spawn "noctalia" "msg" "color-pick"; }
     Ctrl+Alt+O  { spawn-sh "~/.local/bin/desktop-ocr --region"; }
     Ctrl+Alt+Shift+O { spawn-sh "~/.local/bin/desktop-ocr --clipboard"; }
 
