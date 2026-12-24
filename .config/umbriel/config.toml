@@ -180,6 +180,9 @@ zoom = 0.5
 shortcuts = true
 background_blur = false
 
+[overview.spread]
+all_outputs = false
+
 [hot_corners.top_left]
 enabled = false
 
