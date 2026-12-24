@@ -202,16 +202,16 @@ wallpaper_scheme = "faithful"
     enable_community_templates = true
 
 [wallpaper.default]
-path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
+path = "/home/qn/.local/share/wallpapers/tree.jpg"
 
 [wallpaper.last]
-path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
+path = "/home/qn/.local/share/wallpapers/tree.jpg"
 
 [wallpaper.monitors.DP-2]
-path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
+path = "/home/qn/.local/share/wallpapers/tree.jpg"
 
 [wallpaper.monitors.DP-3]
-path = "/home/qn/.local/share/wallpapers/wallhaven-jelq8p.jpg"
+path = "/home/qn/.local/share/wallpapers/tree.jpg"
 
 [[wallpaper.favorite]]
 palette_source = "wallpaper"
