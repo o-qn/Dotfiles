@@ -179,6 +179,7 @@ new_tab_position = "after_active"
 zoom = 0.5
 shortcuts = true
 background_blur = false
+right_button_pan = true
 
 [overview.spread]
 all_outputs = false
@@ -481,6 +482,7 @@ block_capture = true
 
 "Mod+Page_Down"       = "workspace-next"
 "Mod+Page_Up"         = "workspace-previous"
+"Mod+BackSpace"       = "workspace-focus-last"
 "Mod+Ctrl+Page_Down"  = "column-move-to-workspace-next"
 "Mod+Ctrl+Page_Up"    = "column-move-to-workspace-previous"
 
