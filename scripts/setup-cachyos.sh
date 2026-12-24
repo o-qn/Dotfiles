@@ -131,6 +131,7 @@ PACMAN_PKGS=(
     fd
     bat
     ripgrep
+    zoxide
     python
     uv
     nodejs

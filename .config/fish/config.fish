@@ -17,6 +17,31 @@ end
 # Append common binary locations to PATH
 fish_add_path ~/.local/bin ~/.cargo/bin
 
+## Interactive Fuzzy Finding (fzf + fd + bat + eza + Noctalia theme) & zoxide
+if status is-interactive
+    if type -q fzf
+        set -gx FZF_DEFAULT_OPTS "--height 45% --layout=reverse --border=rounded --info=inline"
+        if test -f ~/.config/fzf/themes/noctalia.fish
+            source ~/.config/fzf/themes/noctalia.fish
+        end
+        if type -q fd
+            set -gx FZF_DEFAULT_COMMAND "fd --type f --hidden --follow --exclude .git"
+            set -gx FZF_CTRL_T_COMMAND "$FZF_DEFAULT_COMMAND"
+            set -gx FZF_ALT_C_COMMAND "fd --type d --hidden --follow --exclude .git"
+        end
+        if type -q bat
+            set -gx FZF_CTRL_T_OPTS "--preview 'bat --color=always --style=numbers --line-range=:200 {}'"
+        end
+        if type -q eza
+            set -gx FZF_ALT_C_OPTS "--preview 'eza --tree --color=always --icons=always --level=2 {}'"
+        end
+        fzf --fish | source
+    end
+    if type -q zoxide
+        zoxide init fish | source
+    end
+end
+
 # Source ~/.fish_profile if present
 if test -f ~/.fish_profile
     source ~/.fish_profile
