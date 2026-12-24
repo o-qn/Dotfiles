@@ -88,6 +88,84 @@ def prepare_image(img_bgr: np.ndarray) -> np.ndarray:
     return cv2.copyMakeBorder(img_bgr, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
 
 
+def warp_quad(img: np.ndarray, box: Any) -> np.ndarray:
+    """Perspective-warp a 4-point detector quad into an upright rectangular crop."""
+    pts = np.array(box, dtype=np.float32)
+    w = int(round(max(np.linalg.norm(pts[0] - pts[1]), np.linalg.norm(pts[2] - pts[3]))))
+    h = int(round(max(np.linalg.norm(pts[0] - pts[3]), np.linalg.norm(pts[1] - pts[2]))))
+    w, h = max(w, 1), max(h, 1)
+    dst = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float32)
+    mat = cv2.getPerspectiveTransform(pts, dst)
+    crop = cv2.warpPerspective(
+        img, mat, (w, h), borderMode=cv2.BORDER_REPLICATE, flags=cv2.INTER_CUBIC
+    )
+    if crop.shape[0] >= 1.5 * crop.shape[1]:
+        crop = np.rot90(crop)
+    return crop
+
+
+def split_wide_crop(
+    crop: np.ndarray, trigger_ar: float = 8.0, max_ar: float = 5.5
+) -> list[tuple[np.ndarray, int, int]]:
+    """Split an ultra-wide deskewed line crop at vertical whitespace valleys.
+
+    Medium crops (<= trigger_ar) stay intact so headings aren't sliced mid-phrase;
+    wider lines (> trigger_ar) split into ~max_ar chunks for Arabic PP-OCRv5.
+    Returns (sub_crop, px_start, px_end) tuples in left-to-right crop coordinates.
+    """
+    h, w = crop.shape[:2]
+    if w / max(1, h) <= trigger_ar or w < 32 or h < 6:
+        return [(crop, 0, w)]
+
+    # Polarity-invariant foreground mask (works on both light scans and dark UI themes).
+    border = np.concatenate([crop[:2, :].reshape(-1, 3), crop[-2:, :].reshape(-1, 3)], axis=0)
+    bg_bgr = np.median(border, axis=0).astype(np.float32)
+    border_noise = float(np.percentile(np.max(np.abs(border.astype(np.float32) - bg_bgr), axis=1), 90))
+    thresh = max(28.0, border_noise + 18.0)
+    ink = np.max(np.abs(crop.astype(np.float32) - bg_bgr), axis=2) > thresh
+
+    m = max(1, int(h * 0.1))
+    col_ink = ink[m : h - m, :].sum(axis=0)
+
+    n_parts = int(np.ceil((w / max(1, h)) / max_ar))
+    target = w / n_parts
+    cuts = [0]
+    min_seg_w = max(16, int(h * 1.5))
+
+    for k in range(1, n_parts):
+        ideal = int(round(k * target))
+        win_lo = max(cuts[-1] + min_seg_w, ideal - int(w * 0.15))
+        win_hi = min(w - min_seg_w, ideal + int(w * 0.15))
+        if win_lo >= win_hi:
+            continue
+        seg = col_ink[win_lo:win_hi]
+        min_v = int(seg.min())
+        if min_v > 0 and (w / max(1, h)) <= 12.0:
+            continue
+        valleys = np.where(seg <= min_v)[0]
+        if len(valleys) == 0:
+            continue
+        runs = np.split(valleys, np.where(np.diff(valleys) > 1)[0] + 1)
+        best_run = max(
+            runs,
+            key=lambda r: (len(r), -abs((r[0] + r[-1]) / 2.0 + win_lo - ideal)),
+        )
+        cut = int(win_lo + (best_run[0] + best_run[-1]) // 2)
+        cuts.append(cut)
+
+    cuts.append(w)
+    if len(cuts) <= 2:
+        return [(crop, 0, w)]
+
+    out: list[tuple[np.ndarray, int, int]] = []
+    for a, b in zip(cuts, cuts[1:]):
+        pad_a = max(0, a - 4)
+        pad_b = min(w, b + 4)
+        if pad_b > pad_a:
+            out.append((crop[:, pad_a:pad_b], a, b))
+    return out or [(crop, 0, w)]
+
+
 def find_gap_ink_boxes(
     img_bgr: np.ndarray, x0: float, x1: float, y0: float, y1: float
 ) -> list[tuple[int, int, int, int]]:
@@ -206,6 +284,7 @@ class HybridOCREngine:
             if x1 <= x0 or y1 <= y0:
                 continue
             rects.append({
+                "box": box,
                 "x0": x0, "y0": y0, "x1": x1, "y1": y1,
                 "h": max(1.0, y1 - y0),
                 "yc": (y0 + y1) / 2.0,
@@ -216,8 +295,8 @@ class HybridOCREngine:
 
         # Cluster raw detector boxes into visual lines first, then group horizontally close
         # boxes into aspect-ratio-capped (<= 5.5) phrase chunks before Pass 1.
-        # This keeps Arabic inside PP-OCRv5's native 320x48 sweet spot so words split after
-        # non-connecting letters (ا د ذ ر ز و) reunite cleanly without truncating long lines.
+        # Single boxes are perspective-warped to deskew tilted scans, and ultra-wide boxes
+        # are split at vertical whitespace valleys so Arabic PP-OCRv5 stays in its sweet spot.
         rects.sort(key=lambda it: it["yc"])
         raw_lines: list[list[dict[str, Any]]] = []
         for r in rects:
@@ -238,6 +317,8 @@ class HybridOCREngine:
 
         chunks: list[dict[str, Any]] = []
         crops: list[np.ndarray] = []
+        group_crops: dict[int, np.ndarray] = {}
+        next_gid = 0
         for li, line in enumerate(raw_lines):
             line.sort(key=lambda r: r["x0"])
             groups: list[list[dict[str, Any]]] = [[line[0]]]
@@ -257,15 +338,31 @@ class HybridOCREngine:
                 y0 = min(x["y0"] for x in grp)
                 x1 = max(x["x1"] for x in grp)
                 y1 = max(x["y1"] for x in grp)
-                ix0, iy0 = max(0, int(x0) - 2), max(0, int(y0) - 2)
-                ix1, iy1 = min(w_img, int(x1) + 2), min(h_img, int(y1) + 2)
-                if ix1 <= ix0 or iy1 <= iy0:
+                if len(grp) == 1:
+                    grp_crop = warp_quad(img, grp[0]["box"])
+                else:
+                    ix0, iy0 = max(0, int(x0) - 2), max(0, int(y0) - 2)
+                    ix1, iy1 = min(w_img, int(x1) + 2), min(h_img, int(y1) + 2)
+                    if ix1 <= ix0 or iy1 <= iy0:
+                        continue
+                    grp_crop = img[iy0:iy1, ix0:ix1]
+                if grp_crop.size == 0:
                     continue
-                chunks.append({
-                    "li": li, "x0": x0, "y0": y0, "x1": x1, "y1": y1,
-                    "h": max(1.0, y1 - y0),
-                })
-                crops.append(img[iy0:iy1, ix0:ix1])
+
+                gid = next_gid
+                next_gid += 1
+                group_crops[gid] = grp_crop
+                cw = max(1, grp_crop.shape[1])
+                ch = max(1.0, float(grp_crop.shape[0]))
+                for sub_crop, px0, px1 in split_wide_crop(grp_crop, max_ar=5.5):
+                    sx0 = x0 + (px0 / cw) * (x1 - x0)
+                    sx1 = x0 + (px1 / cw) * (x1 - x0)
+                    chunks.append({
+                        "li": li, "gid": gid, "px0": px0, "px1": px1,
+                        "x0": sx0, "y0": y0, "x1": sx1, "y1": y1,
+                        "h": ch, "crop": sub_crop,
+                    })
+                    crops.append(sub_crop)
 
         if not crops:
             return "", int(round((time.perf_counter() - t0) * 1000))
@@ -325,15 +422,25 @@ class HybridOCREngine:
                 y0 = min(x["y0"] for x in run)
                 x1 = max(x["x1"] for x in run)
                 y1 = max(x["y1"] for x in run)
-                ix0, iy0 = max(0, int(x0) - 4), max(0, int(y0) - 3)
-                ix1, iy1 = min(w_img, int(x1) + 4), min(h_img, int(y1) + 3)
                 fallback_txt = " ".join(x["txt"] for x in run)
                 seg_idx = len(segs)
                 segs.append({
-                    "x0": x0, "x1": x1, "h": max(1.0, y1 - y0),
+                    "x0": x0, "x1": x1, "h": max(x["h"] for x in run),
                     "txt": fallback_txt, "is_ar": False,
                 })
-                en_refine_jobs.append((li, seg_idx, img[iy0:iy1, ix0:ix1]))
+                gids = {x["gid"] for x in run}
+                if len(run) == 1:
+                    en_crop = run[0]["crop"]
+                elif len(gids) == 1:
+                    gc = group_crops[next(iter(gids))]
+                    px0 = max(0, min(x["px0"] for x in run) - 4)
+                    px1 = min(gc.shape[1], max(x["px1"] for x in run) + 4)
+                    en_crop = gc[:, px0:px1]
+                else:
+                    ix0, iy0 = max(0, int(x0) - 4), max(0, int(y0) - 3)
+                    ix1, iy1 = min(w_img, int(x1) + 4), min(h_img, int(y1) + 3)
+                    en_crop = img[iy0:iy1, ix0:ix1]
+                en_refine_jobs.append((li, seg_idx, en_crop))
                 i = j
             line_segments.append(segs)
 
