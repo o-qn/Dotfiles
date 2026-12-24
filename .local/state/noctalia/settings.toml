@@ -200,20 +200,20 @@ wallpaper_scheme = "faithful"
         "qt",
         "umbriel"
     ]
-    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf" ]
+    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf", "zed" ]
     enable_community_templates = true
 
 [wallpaper.default]
-path = "/home/qn/.local/share/wallpapers/tree.jpg"
+path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
 
 [wallpaper.last]
-path = "/home/qn/.local/share/wallpapers/tree.jpg"
+path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
 
 [wallpaper.monitors.DP-2]
-path = "/home/qn/.local/share/wallpapers/tree.jpg"
+path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
 
 [wallpaper.monitors.DP-3]
-path = "/home/qn/.local/share/wallpapers/tree.jpg"
+path = "/home/qn/.local/share/wallpapers/tokyo-midnight.png"
 
 [[wallpaper.favorite]]
 palette_source = "wallpaper"
