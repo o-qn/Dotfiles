@@ -88,6 +88,55 @@ def prepare_image(img_bgr: np.ndarray) -> np.ndarray:
     return cv2.copyMakeBorder(img_bgr, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
 
 
+def find_gap_ink_boxes(
+    img_bgr: np.ndarray, x0: float, x1: float, y0: float, y1: float
+) -> list[tuple[int, int, int, int]]:
+    """Find isolated small glyphs (e.g. '=', '-', '+', ':') skipped by DBNet inside inter-box gaps."""
+    gx0, gx1 = int(x0) + 2, int(x1) - 2
+    gy0, gy1 = max(0, int(y0)), min(img_bgr.shape[0], int(y1))
+    gh = gy1 - gy0
+    if gx1 - gx0 < 4 or gh < 6:
+        return []
+
+    patch = cv2.cvtColor(img_bgr[gy0:gy1, gx0:gx1], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    bg = float(np.median(patch))
+    mask = np.abs(patch - bg) > 35.0
+    col_counts = mask.sum(axis=0)
+
+    runs: list[tuple[int, int]] = []
+    start: int | None = None
+    for c, cnt in enumerate(col_counts):
+        if cnt >= 2:
+            if start is None:
+                start = c
+        elif start is not None:
+            runs.append((start, c))
+            start = None
+    if start is not None:
+        runs.append((start, len(col_counts)))
+
+    merged: list[tuple[int, int]] = []
+    for r in runs:
+        if merged and r[0] - merged[-1][1] <= 3:
+            merged[-1] = (merged[-1][0], r[1])
+        else:
+            merged.append(r)
+
+    found: list[tuple[int, int, int, int]] = []
+    for c0, c1 in merged:
+        w_run = c1 - c0
+        if w_run < 3 or w_run > 48:
+            continue
+        rows = np.where(mask[:, c0:c1].any(axis=1))[0]
+        if len(rows) < 2:
+            continue
+        # Ignore thin vertical pill/divider borders spanning most of the line height.
+        if w_run <= 3 and (int(rows[-1]) - int(rows[0])) > 0.7 * gh:
+            continue
+        found.append((gx0 + c0, gy0, gx0 + c1, gy1))
+    return found
+
+
 class HybridOCREngine:
     def __init__(self) -> None:
         threads = max(2, min(6, (os.cpu_count() or 4) // 2))
@@ -288,15 +337,44 @@ class HybridOCREngine:
                 i = j
             line_segments.append(segs)
 
-        # Pass 2: EN PP-OCRv5 on merged English/code/number spans.
-        if en_refine_jobs:
-            rec_en = self.ocr_en.text_rec(TextRecInput(img=[job[2] for job in en_refine_jobs]))
+        # Pass 2: EN PP-OCRv5 on merged English/code/number spans + any gap-ink operators skipped by DBNet.
+        gap_jobs: list[tuple[int, int, int, int, int, np.ndarray]] = []
+        for li, segs in enumerate(line_segments):
+            if len(segs) < 2:
+                continue
+            ly0 = min(x["y0"] for x in lines[li])
+            ly1 = max(x["y1"] for x in lines[li])
+            ordered = sorted(segs, key=lambda s: s["x0"])
+            for prev, cur in zip(ordered, ordered[1:]):
+                if prev["is_ar"] or cur["is_ar"] or cur["x0"] - prev["x1"] < 6:
+                    continue
+                for gx0, gy0, gx1, gy1 in find_gap_ink_boxes(img, prev["x1"], cur["x0"], ly0, ly1):
+                    cx0, cy0 = max(0, gx0 - 4), max(0, gy0 - 2)
+                    cx1, cy1 = min(w_img, gx1 + 4), min(h_img, gy1 + 2)
+                    if cx1 > cx0 and cy1 > cy0:
+                        gap_jobs.append((li, gx0, gy0, gx1, gy1, img[cy0:cy1, cx0:cx1]))
+
+        en_crops = [job[2] for job in en_refine_jobs] + [job[5] for job in gap_jobs]
+        if en_crops:
+            rec_en = self.ocr_en.text_rec(TextRecInput(img=en_crops))
+            en_txts = rec_en.txts or []
+            en_scores = rec_en.scores or []
+            n_ref = len(en_refine_jobs)
             for (li, seg_idx, _), en_txt, en_score in zip(
-                en_refine_jobs, rec_en.txts or [], rec_en.scores or []
+                en_refine_jobs, en_txts[:n_ref], en_scores[:n_ref]
             ):
                 en_txt = en_txt.strip()
                 if en_txt and float(en_score) >= 0.45:
                     line_segments[li][seg_idx]["txt"] = en_txt
+            for (li, gx0, gy0, gx1, gy1, _), g_txt, g_score in zip(
+                gap_jobs, en_txts[n_ref:], en_scores[n_ref:]
+            ):
+                g_txt = g_txt.strip()
+                if g_txt and float(g_score) >= 0.55:
+                    line_segments[li].append({
+                        "x0": float(gx0), "x1": float(gx1), "h": max(1.0, float(gy1 - gy0)),
+                        "txt": g_txt, "is_ar": False,
+                    })
 
         # Assemble lines in natural reading order (RTL for Arabic lines, LTR with embedded RTL reversal for mixed).
         out_lines: list[str] = []
