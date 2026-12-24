@@ -149,60 +149,94 @@ class HybridOCREngine:
                 txt = ""
             return normalize_arabic(txt), int(round((time.perf_counter() - t0) * 1000))
 
-        boxes: list[dict[str, Any]] = []
-        crops: list[np.ndarray] = []
+        rects: list[dict[str, Any]] = []
         for box in det_boxes:
             xs = [float(p[0]) for p in box]
             ys = [float(p[1]) for p in box]
             x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-            # Zero extra horizontal pad prevents adjacent Arabic word bleed.
-            ix0, iy0 = max(0, int(x0)), max(0, int(y0) - 1)
-            ix1, iy1 = min(w_img, int(x1)), min(h_img, int(y1) + 1)
-            if ix1 <= ix0 or iy1 <= iy0:
+            if x1 <= x0 or y1 <= y0:
                 continue
-            boxes.append({
+            rects.append({
                 "x0": x0, "y0": y0, "x1": x1, "y1": y1,
                 "h": max(1.0, y1 - y0),
                 "yc": (y0 + y1) / 2.0,
             })
-            crops.append(img[iy0:iy1, ix0:ix1])
 
-        if not crops:
+        if not rects:
             return "", int(round((time.perf_counter() - t0) * 1000))
 
-        # Pass 1: Arabic + English + Eastern/Western digits PP-OCRv5 on all detected word boxes.
-        rec_ar = self.ocr_ar.text_rec(TextRecInput(img=crops))
-        items: list[dict[str, Any]] = []
-        for b, txt, score in zip(boxes, rec_ar.txts or [], rec_ar.scores or []):
-            txt = normalize_arabic(txt.strip())
-            if not txt or float(score) < 0.35:
-                continue
-            b["txt"] = txt
-            b["score"] = float(score)
-            b["is_ar"] = bool(ARABIC_RE.search(txt) or ARABIC_DIGIT_RE.search(txt))
-            items.append(b)
-
-        if not items:
-            return "", int(round((time.perf_counter() - t0) * 1000))
-
-        # Cluster word boxes into visual lines by vertical overlap / y-center proximity.
-        items.sort(key=lambda it: it["yc"])
-        lines: list[list[dict[str, Any]]] = []
-        for it in items:
+        # Cluster raw detector boxes into visual lines first, then group horizontally close
+        # boxes into aspect-ratio-capped (<= 5.5) phrase chunks before Pass 1.
+        # This keeps Arabic inside PP-OCRv5's native 320x48 sweet spot so words split after
+        # non-connecting letters (ا د ذ ر ز و) reunite cleanly without truncating long lines.
+        rects.sort(key=lambda it: it["yc"])
+        raw_lines: list[list[dict[str, Any]]] = []
+        for r in rects:
             placed = False
-            for line in lines:
+            for line in raw_lines:
                 ly0 = min(x["y0"] for x in line)
                 ly1 = max(x["y1"] for x in line)
                 lc = (ly0 + ly1) / 2.0
                 lh = max(1.0, ly1 - ly0)
-                overlap = min(it["y1"], ly1) - max(it["y0"], ly0)
-                if abs(it["yc"] - lc) <= 0.5 * max(lh, it["h"]) or overlap >= 0.4 * min(lh, it["h"]):
-                    line.append(it)
+                overlap = min(r["y1"], ly1) - max(r["y0"], ly0)
+                if abs(r["yc"] - lc) <= 0.5 * max(lh, r["h"]) or overlap >= 0.4 * min(lh, r["h"]):
+                    line.append(r)
                     placed = True
                     break
             if not placed:
-                lines.append([it])
-        lines.sort(key=lambda line: sum(x["yc"] for x in line) / len(line))
+                raw_lines.append([r])
+        raw_lines.sort(key=lambda line: sum(x["yc"] for x in line) / len(line))
+
+        chunks: list[dict[str, Any]] = []
+        crops: list[np.ndarray] = []
+        for li, line in enumerate(raw_lines):
+            line.sort(key=lambda r: r["x0"])
+            groups: list[list[dict[str, Any]]] = [[line[0]]]
+            for r in line[1:]:
+                grp = groups[-1]
+                prev = grp[-1]
+                avg_h = (prev["h"] + r["h"]) / 2.0
+                gap = r["x0"] - prev["x1"]
+                cand_w = max(r["x1"], max(x["x1"] for x in grp)) - min(r["x0"], min(x["x0"] for x in grp))
+                cand_h = max(1.0, max(r["y1"], max(x["y1"] for x in grp)) - min(r["y0"], min(x["y0"] for x in grp)))
+                if gap <= 0.65 * avg_h and (cand_w / cand_h) <= 5.5:
+                    grp.append(r)
+                else:
+                    groups.append([r])
+            for grp in groups:
+                x0 = min(x["x0"] for x in grp)
+                y0 = min(x["y0"] for x in grp)
+                x1 = max(x["x1"] for x in grp)
+                y1 = max(x["y1"] for x in grp)
+                ix0, iy0 = max(0, int(x0) - 2), max(0, int(y0) - 2)
+                ix1, iy1 = min(w_img, int(x1) + 2), min(h_img, int(y1) + 2)
+                if ix1 <= ix0 or iy1 <= iy0:
+                    continue
+                chunks.append({
+                    "li": li, "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+                    "h": max(1.0, y1 - y0),
+                })
+                crops.append(img[iy0:iy1, ix0:ix1])
+
+        if not crops:
+            return "", int(round((time.perf_counter() - t0) * 1000))
+
+        # Pass 1: Arabic + English + Eastern/Western digits PP-OCRv5 on phrase chunks.
+        rec_ar = self.ocr_ar.text_rec(TextRecInput(img=crops))
+        lines_map: dict[int, list[dict[str, Any]]] = {}
+        for chunk, txt, score in zip(chunks, rec_ar.txts or [], rec_ar.scores or []):
+            txt = normalize_arabic(txt.strip())
+            if not txt or float(score) < 0.35:
+                continue
+            chunk["txt"] = txt
+            chunk["score"] = float(score)
+            chunk["is_ar"] = bool(ARABIC_RE.search(txt) or ARABIC_DIGIT_RE.search(txt))
+            lines_map.setdefault(chunk["li"], []).append(chunk)
+
+        if not lines_map:
+            return "", int(round((time.perf_counter() - t0) * 1000))
+
+        lines = [lines_map[k] for k in sorted(lines_map)]
 
         # Merge contiguous non-Arabic runs for crisp English/code/symbol recognition,
         # while keeping Arabic boxes at word level so long RTL lines are never truncated.
