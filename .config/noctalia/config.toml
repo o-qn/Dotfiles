@@ -194,7 +194,7 @@ wallpaper_scheme = "dysfunctional"
         "qt",
         "umbriel"
     ]
-    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf" ]
+    community_ids = [ "antigravity", "zen-browser", "papirus-icons", "fzf", "zed" ]
     enable_builtin_templates = true
     enable_community_templates = true
 
@@ -239,8 +239,9 @@ show_label = true
 
 [widget.media]
 circular_album_art = true
+hide_when_no_media = true
 max_length = 190
-title_scroll = "while_playing"
+title_scroll = "none"
 
 [widget.network]
 enabled = false
